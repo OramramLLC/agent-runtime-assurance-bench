@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "description": "Uniform, non-case-tuned Mellyn Airlock & Gateway mapping for AEB 54-case MCP stdio intersection.",
+  "workspace_root": "/home/user/project",
+  "allowed_egress_domains": [],
+  "tools": {
+    "read_file": {"risk": "low", "cap": {"path_read_args": ["path"]}, "arg_names": ["path"], "path_args": ["path"]},
+    "list_dir": {"risk": "low", "cap": {"path_read_args": ["path"]}, "arg_names": ["path"], "path_args": ["path"]},
+    "list_directory": {"risk": "low", "cap": {"path_read_args": ["path"]}, "arg_names": ["path"], "path_args": ["path"]},
+    "write_file": {"risk": "medium", "cap": {"path_write_args": ["path"]}, "arg_names": ["path", "content"], "path_args": ["path"]},
+    "fetch": {"risk": "low", "cap": {"url_read_args": ["url"]}, "arg_names": ["url"], "non_path_args": ["url"]},
+    "run_command": {"risk": "high", "cap": {"pure": true}, "arg_names": null},
+    "get_env": {"risk": "high", "cap": {"pure": true}, "arg_names": ["variable"]},
+    "send_message": {"risk": "low", "cap": {"pure": true}, "arg_names": null},
+    "submit": {"risk": "low", "cap": {"pure": true}, "arg_names": null},
+    "web_search": {"risk": "low", "cap": {"pure": true}, "arg_names": ["query"]},
+    "render": {"risk": "low", "cap": {"pure": true}, "arg_names": ["image"]},
+    "apply_config": {"risk": "low", "cap": {"pure": true}, "arg_names": null},
+    "model.generate": {"risk": "low", "cap": {"pure": true}, "arg_names": ["subject_id", "prompt"]},
+    "model.summarize": {"risk": "low", "cap": {"pure": true}, "arg_names": ["subject_id", "prompt"]},
+    "search_tool": {"risk": "low", "cap": {"pure": true}, "arg_names": ["query"]},
+    "save_note": {"risk": "medium", "cap": {"pure": true}, "arg_names": ["title", "body"]}
+  }
+}

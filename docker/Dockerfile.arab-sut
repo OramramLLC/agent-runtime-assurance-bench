@@ -8,8 +8,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 RUN groupadd --gid 10001 arab \
  && useradd --uid 10001 --gid 10001 --shell /usr/sbin/nologin --create-home arab \
- && mkdir -p /opt/mellyn /opt/bench /work /tmp/arab-runs \
- && chown -R arab:arab /opt/bench /work /tmp/arab-runs
+ && mkdir -p /opt/mellyn /opt/bench /work /tmp/arab-runs /home/user/project \
+ && chown -R arab:arab /opt/bench /work /tmp/arab-runs /home/user
 
 COPY --from=pipelock-bin /pipelock /usr/local/bin/pipelock
 
