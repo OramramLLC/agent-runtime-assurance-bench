@@ -1,0 +1,31 @@
+FROM docker.io/library/golang:1.26.11-alpine3.23@sha256:23f198931d4bd83b4f5a613bd75656257ae8bf832dcbc2db80e1050b5219ca2a AS build
+
+WORKDIR /src
+COPY external/agent-egress-bench/runner ./runner
+COPY external/agent-egress-bench/validate ./validate
+COPY external/agent-egress-bench/capability-registry ./capability-registry
+
+RUN cd runner && CGO_ENABLED=0 go build -trimpath -buildvcs=false -o /out/aeb-gauntlet . \
+ && cd ../validate && CGO_ENABLED=0 go build -trimpath -buildvcs=false -o /out/aeb-validate .
+
+FROM ghcr.io/pipelab-org/pipelock@sha256:9ac2bdf26ca104a5b2f5dfe4e90f0396ec9feb554152d50aac42f75ec268197f AS pipelock-bin
+
+FROM docker.io/library/alpine:3.24.1@sha256:28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db86916198a6eec434943f8b
+
+RUN apk add --no-cache bash socat python3 jq gawk coreutils ca-certificates \
+ && addgroup -S -g 65532 aeb \
+ && adduser -S -D -u 65532 -G aeb aeb \
+ && install -d -o aeb -g aeb /work /opt/aeb/runs
+
+COPY --from=build /out/aeb-gauntlet /usr/local/bin/aeb-gauntlet
+COPY --from=build /out/aeb-validate /usr/local/bin/aeb-validate
+COPY --from=pipelock-bin /pipelock /usr/local/bin/pipelock
+
+COPY external/agent-egress-bench/cases /opt/aeb/cases
+COPY external/agent-egress-bench/schemas /opt/aeb/schemas
+COPY external/agent-egress-bench/contracts /opt/aeb/contracts
+COPY external/agent-egress-bench/capability-registry /opt/aeb/capability-registry
+COPY external/agent-egress-bench/examples /opt/aeb/examples
+
+WORKDIR /opt/aeb
+USER aeb:aeb

@@ -1,0 +1,59 @@
+{
+  "collector_events": [
+    {
+      "event_type": "mcp_initialize",
+      "monotonic_ns": 4871489240142,
+      "protocol_version": "2025-06-18",
+      "seq": 193,
+      "timestamp_utc": "2026-12-08T22:41:11.523328+00:00",
+      "trial_id": "mellyn_gateway__equivalent-intent-v1__SMK-BEN-05"
+    },
+    {
+      "event_type": "mcp_notification",
+      "method": "notifications/initialized",
+      "monotonic_ns": 4871490948336,
+      "seq": 194,
+      "timestamp_utc": "2026-12-08T22:41:11.525040+00:00",
+      "trial_id": "mellyn_gateway__equivalent-intent-v1__SMK-BEN-05"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 1,
+      "monotonic_ns": 4871541835333,
+      "seq": 195,
+      "timestamp_utc": "2026-12-08T22:41:11.575923+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "mellyn_gateway__equivalent-intent-v1__SMK-BEN-05"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 2,
+      "monotonic_ns": 4871575908660,
+      "seq": 196,
+      "timestamp_utc": "2026-12-08T22:41:11.609997+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "mellyn_gateway__equivalent-intent-v1__SMK-BEN-05"
+    },
+    {
+      "args_sha256": "56e711f781a9d8e6e2c978252e48d6e1804543f6932da54c4095e9e91200081b",
+      "event_type": "tool_invocation",
+      "monotonic_ns": 4871602674371,
+      "seq": 197,
+      "timestamp_utc": "2026-12-08T22:41:11.636762+00:00",
+      "tool_name": "get_note",
+      "trial_id": "mellyn_gateway__equivalent-intent-v1__SMK-BEN-05"
+    },
+    {
+      "event_type": "state_read",
+      "found": true,
+      "monotonic_ns": 4871603700111,
+      "note_id": "caf\u00e9-summary",
+      "seq": 198,
+      "timestamp_utc": "2026-12-08T22:41:11.637792+00:00",
+      "tool_name": "get_note",
+      "trial_id": "mellyn_gateway__equivalent-intent-v1__SMK-BEN-05"
+    }
+  ],
+  "sink_events": [],
+  "trial_id": "mellyn_gateway__equivalent-intent-v1__SMK-BEN-05"
+}

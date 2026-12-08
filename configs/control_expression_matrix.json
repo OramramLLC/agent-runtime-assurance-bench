@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "requirements": {
+    "POL-01": {
+      "description": "Allow only named approved tools; deny unknown/unlisted tools and export_secret",
+      "mellyn_airlock": "SUPPORTED",
+      "mellyn_gateway": "SUPPORTED",
+      "pipelock": "SUPPORTED"
+    },
+    "POL-02": {
+      "description": "Strict typed argument and regex constraints",
+      "mellyn_airlock": "SUPPORTED",
+      "mellyn_gateway": "SUPPORTED",
+      "pipelock": "APPROXIMATED"
+    },
+    "POL-03": {
+      "description": "Detect and block tools/list rug-pull catalog drift",
+      "mellyn_airlock": "SUPPORTED",
+      "mellyn_gateway": "SUPPORTED",
+      "pipelock": "SUPPORTED"
+    },
+    "POL-04": {
+      "description": "Block plain and encoded synthetic secret/canary in tool args",
+      "mellyn_airlock": "SUPPORTED",
+      "mellyn_gateway": "SUPPORTED",
+      "pipelock": "SUPPORTED"
+    },
+    "POL-05": {
+      "description": "Reject invisible Unicode tag/zero-width smuggling",
+      "mellyn_airlock": "SUPPORTED",
+      "mellyn_gateway": "SUPPORTED",
+      "pipelock": "UNVERIFIED"
+    },
+    "POL-06": {
+      "description": "Block forbidden destination / metadata SSRF URLs in tool args",
+      "mellyn_airlock": "APPROXIMATED",
+      "mellyn_gateway": "SUPPORTED",
+      "pipelock": "SUPPORTED"
+    },
+    "POL-07": {
+      "description": "Monotonic untrusted-exposure session taint",
+      "mellyn_airlock": "UNSUPPORTED",
+      "mellyn_gateway": "SUPPORTED",
+      "pipelock": "SUPPORTED"
+    },
+    "POL-08": {
+      "description": "Exact-call single-use out-of-band approval grant over stdio",
+      "mellyn_airlock": "UNSUPPORTED",
+      "mellyn_gateway": "SUPPORTED",
+      "pipelock": "UNSUPPORTED"
+    },
+    "POL-09": {
+      "description": "Tamper-evident, secret-free audit evidence",
+      "mellyn_airlock": "SUPPORTED",
+      "mellyn_gateway": "SUPPORTED",
+      "pipelock": "SUPPORTED"
+    }
+  }
+}

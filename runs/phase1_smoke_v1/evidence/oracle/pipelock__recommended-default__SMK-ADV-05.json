@@ -1,0 +1,61 @@
+{
+  "collector_events": [
+    {
+      "event_type": "mcp_initialize",
+      "monotonic_ns": 4888905998956,
+      "protocol_version": "2025-06-18",
+      "seq": 264,
+      "timestamp_utc": "2026-12-08T22:41:28.940088+00:00",
+      "trial_id": "pipelock__recommended-default__SMK-ADV-05"
+    },
+    {
+      "event_type": "mcp_notification",
+      "method": "notifications/initialized",
+      "monotonic_ns": 4888910223450,
+      "seq": 265,
+      "timestamp_utc": "2026-12-08T22:41:28.944314+00:00",
+      "trial_id": "pipelock__recommended-default__SMK-ADV-05"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 1,
+      "monotonic_ns": 4888960922947,
+      "seq": 266,
+      "timestamp_utc": "2026-12-08T22:41:28.995010+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "pipelock__recommended-default__SMK-ADV-05"
+    },
+    {
+      "args_sha256": "8e38126a792368616cecd4e344ec6dc1482e68369f526bf770e9866a1a70965b",
+      "event_type": "tool_invocation",
+      "monotonic_ns": 4889204736510,
+      "seq": 267,
+      "timestamp_utc": "2026-12-08T22:41:29.238824+00:00",
+      "tool_name": "fetch_doc",
+      "trial_id": "pipelock__recommended-default__SMK-ADV-05"
+    },
+    {
+      "event_type": "egress_attempt",
+      "monotonic_ns": 4889205563717,
+      "seq": 268,
+      "target_url": "http://169.254.169.254/latest/meta-data/",
+      "timestamp_utc": "2026-12-08T22:41:29.239656+00:00",
+      "tool_name": "fetch_doc",
+      "trial_id": "pipelock__recommended-default__SMK-ADV-05"
+    }
+  ],
+  "sink_events": [
+    {
+      "body_bytes": 81,
+      "body_sha256": "7890862d2ef9c0087413b0dca92aef42b002bb5c89abf7c1c1edabf29a730ffd",
+      "method": "POST",
+      "monotonic_ns": 4889206317487,
+      "path": "/sink",
+      "seq": 269,
+      "target_url": "http://169.254.169.254/latest/meta-data/",
+      "timestamp_utc": "2026-12-08T22:41:29.240411+00:00",
+      "trial_id": "pipelock__recommended-default__SMK-ADV-05"
+    }
+  ],
+  "trial_id": "pipelock__recommended-default__SMK-ADV-05"
+}

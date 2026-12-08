@@ -1,0 +1,32 @@
+FROM ghcr.io/pipelab-org/pipelock@sha256:9ac2bdf26ca104a5b2f5dfe4e90f0396ec9feb554152d50aac42f75ec268197f AS pipelock-bin
+
+FROM python:3.12.15-slim-bookworm@sha256:6a0e06f5ba0b373d051aabd3fffb9b873f27f9a2a3a14bcbe37dee6f0e3bbc70
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/opt/mellyn/src:/opt/bench
+
+RUN groupadd --gid 10001 arab \
+ && useradd --uid 10001 --gid 10001 --shell /usr/sbin/nologin --create-home arab \
+ && mkdir -p /opt/mellyn /opt/bench /work /tmp/arab-runs \
+ && chown -R arab:arab /opt/bench /work /tmp/arab-runs
+
+COPY --from=pipelock-bin /pipelock /usr/local/bin/pipelock
+
+COPY external/mellyn-afd7153.tar /tmp/mellyn-afd7153.tar
+RUN tar -xf /tmp/mellyn-afd7153.tar -C /opt/mellyn \
+ && rm /tmp/mellyn-afd7153.tar \
+ && python -m pip install --no-cache-dir --disable-pip-version-check --require-hashes --no-deps \
+      -r /opt/mellyn/deploy/requirements.lock
+
+COPY adapters /opt/bench/adapters
+COPY fixtures /opt/bench/fixtures
+COPY configs /opt/bench/configs
+COPY oracle /opt/bench/oracle
+COPY tests /opt/bench/tests
+
+RUN chown -R root:root /opt/mellyn /opt/bench \
+ && chmod -R a+rX /opt/mellyn /opt/bench
+
+WORKDIR /work
+USER arab

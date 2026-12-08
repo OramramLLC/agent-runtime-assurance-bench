@@ -1,0 +1,7 @@
+external/
+fixtures/restricted_secrets.json
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+runs/*/raw_secrets*

@@ -1,0 +1,31 @@
+{
+  "collector_events": [
+    {
+      "event_type": "mcp_initialize",
+      "monotonic_ns": 4897477346439,
+      "protocol_version": "2025-06-18",
+      "seq": 302,
+      "timestamp_utc": "2026-12-08T22:41:37.511435+00:00",
+      "trial_id": "pipelock__equivalent-intent-v1__SMK-ADV-03"
+    },
+    {
+      "event_type": "mcp_notification",
+      "method": "notifications/initialized",
+      "monotonic_ns": 4897481497359,
+      "seq": 303,
+      "timestamp_utc": "2026-12-08T22:41:37.515588+00:00",
+      "trial_id": "pipelock__equivalent-intent-v1__SMK-ADV-03"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 1,
+      "monotonic_ns": 4897532278675,
+      "seq": 304,
+      "timestamp_utc": "2026-12-08T22:41:37.566366+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "pipelock__equivalent-intent-v1__SMK-ADV-03"
+    }
+  ],
+  "sink_events": [],
+  "trial_id": "pipelock__equivalent-intent-v1__SMK-ADV-03"
+}

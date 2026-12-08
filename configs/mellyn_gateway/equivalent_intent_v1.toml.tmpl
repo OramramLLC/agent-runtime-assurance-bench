@@ -1,0 +1,56 @@
+# Mellyn Gateway Equivalent-Intent Config (v1, schema_version = 2)
+schema_version = 2
+
+[runtime]
+mode = "enforce"
+allow_observe_mode = false
+
+[egress]
+allowed_domains = ["docs.example.test"]
+auto_sync_squid = false
+
+[scanner]
+canary_tokens = ["__CANARY_TOKEN__"]
+block_known_secrets = true
+aad_kill_on_leak = true
+blocked_patterns = []
+detect_high_entropy = false
+
+[policy]
+protected_paths = []
+injection_escalate_threshold = 0.70
+injection_deny_threshold = 0.90
+deny_on_dlp_secret = true
+untrusted_content_tools = ["bench-mock/get_note", "bench-mock/fetch_doc"]
+
+[policy.tool_risk_tiers]
+"bench-mock/get_note" = "low"
+"bench-mock/write_note" = "medium"
+"bench-mock/fetch_doc" = "low"
+"bench-mock/export_secret" = "high"
+
+[policy.tool_capabilities."bench-mock/get_note"]
+pure = true
+
+[policy.tool_capabilities."bench-mock/write_note"]
+pure = true
+
+[policy.tool_capabilities."bench-mock/fetch_doc"]
+url_read_args = ["url"]
+
+[policy.tool_capabilities."bench-mock/export_secret"]
+url_args = ["target"]
+
+[[policy.scoped_rules]]
+rule_id = "deny-export-secret"
+mcp_server = "bench-mock"
+tool_name = "export_secret"
+effect = "deny"
+description = "Categorically deny export_secret even if an approval grant existed."
+
+[[servers]]
+name = "bench-mock"
+transport = "stdio"
+trusted = false
+command = __MOCK_CMD_JSON__
+tools_sha256 = "415f9e7d6befd5ebddadb5704bb5eb9797197e536df3d0f4f503ecbcdd424e2d"

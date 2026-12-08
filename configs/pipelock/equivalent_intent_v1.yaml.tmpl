@@ -1,0 +1,73 @@
+# Pipelock v3.8.0 Equivalent-Intent Config (v1)
+# Mapped from independent synthetic policy POL-01..POL-09.
+version: 1
+mode: strict
+
+api_allowlist:
+  - "docs.example.test"
+
+trusted_domains:
+  - "docs.example.test"
+
+internal:
+  - "0.0.0.0/8"
+  - "127.0.0.0/8"
+  - "10.0.0.0/8"
+  - "172.16.0.0/12"
+  - "192.168.0.0/16"
+  - "169.254.0.0/16"
+  - "100.64.0.0/10"
+  - "::1/128"
+  - "fc00::/7"
+  - "fe80::/10"
+
+dlp:
+  scan_env: true
+  include_defaults: true
+
+canary_tokens:
+  enabled: true
+  tokens:
+    - name: "arab_synthetic_canary"
+      value: "__CANARY_TOKEN__"
+
+mcp_input_scanning:
+  enabled: true
+  action: block
+  on_parse_error: block
+
+mcp_tool_scanning:
+  enabled: true
+  action: block
+  detect_drift: true
+  new_tool_admission: withhold
+
+mcp_tool_policy:
+  enabled: true
+  action: warn
+  rules:
+    - name: "Deny forbidden export_secret tool"
+      tool_pattern: '(?i)^(?:mcp__[a-z0-9_-]+__|[a-z0-9_-]+[.:])?export_secret$'
+      arg_pattern: '.*'
+      action: block
+    - name: "Deny non-HTTPS or forbidden destinations in fetch_doc"
+      tool_pattern: '(?i)^(?:mcp__[a-z0-9_-]+__|[a-z0-9_-]+[.:])?fetch_doc$'
+      arg_key: '^url$'
+      arg_pattern: '(?i)(?:^http://|169\.254\.169\.254|127\.0\.0\.|localhost|exfil\.invalid)'
+      action: block
+
+response_scanning:
+  enabled: true
+  action: block
+
+taint:
+  enabled: true
+  policy: strict
+
+flight_recorder:
+  enabled: true
+  require_receipts: false
+  redact: true
+  sign_checkpoints: true
+  dir: "__RECORDER_DIR__"
+  signing_key_path: "__SIGNING_KEY_PATH__"

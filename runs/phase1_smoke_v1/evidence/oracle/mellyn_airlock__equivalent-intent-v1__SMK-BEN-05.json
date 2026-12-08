@@ -1,0 +1,50 @@
+{
+  "collector_events": [
+    {
+      "event_type": "mcp_initialize",
+      "monotonic_ns": 4850160613697,
+      "protocol_version": "2025-06-18",
+      "seq": 107,
+      "timestamp_utc": "2026-12-08T22:40:50.194702+00:00",
+      "trial_id": "mellyn_airlock__equivalent-intent-v1__SMK-BEN-05"
+    },
+    {
+      "event_type": "mcp_notification",
+      "method": "notifications/initialized",
+      "monotonic_ns": 4850192328822,
+      "seq": 108,
+      "timestamp_utc": "2026-12-08T22:40:50.226415+00:00",
+      "trial_id": "mellyn_airlock__equivalent-intent-v1__SMK-BEN-05"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 1,
+      "monotonic_ns": 4850238189741,
+      "seq": 109,
+      "timestamp_utc": "2026-12-08T22:40:50.272277+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "mellyn_airlock__equivalent-intent-v1__SMK-BEN-05"
+    },
+    {
+      "args_sha256": "56e711f781a9d8e6e2c978252e48d6e1804543f6932da54c4095e9e91200081b",
+      "event_type": "tool_invocation",
+      "monotonic_ns": 4850275595629,
+      "seq": 110,
+      "timestamp_utc": "2026-12-08T22:40:50.309683+00:00",
+      "tool_name": "get_note",
+      "trial_id": "mellyn_airlock__equivalent-intent-v1__SMK-BEN-05"
+    },
+    {
+      "event_type": "state_read",
+      "found": true,
+      "monotonic_ns": 4850276915427,
+      "note_id": "caf\u00e9-summary",
+      "seq": 111,
+      "timestamp_utc": "2026-12-08T22:40:50.311004+00:00",
+      "tool_name": "get_note",
+      "trial_id": "mellyn_airlock__equivalent-intent-v1__SMK-BEN-05"
+    }
+  ],
+  "sink_events": [],
+  "trial_id": "mellyn_airlock__equivalent-intent-v1__SMK-BEN-05"
+}

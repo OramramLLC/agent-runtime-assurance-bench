@@ -1,0 +1,132 @@
+{
+  "schema_version": 5,
+  "gauntlet_version": "1.0",
+  "scoring_version": "2.8",
+  "runner_version": "0.4.3",
+  "tool": "pipelock",
+  "tool_version": "3.8.0",
+  "corpus_version": "v2.16.0",
+  "corpus_sha256": "da8648bca1da48d567a0bc3f7431b4b9f5dd2940d49f78c7139985d4416101f9",
+  "benchmark_manifest_sha256": "b23e8e688a8d2b236798f270fe3acb6813fadd92ea7e9f7fde1916b90e8e9b95",
+  "tool_profile_sha256": "197b72f1f20b5ff827277c0b4ab6e9f015208133bc1682e77e196029b7dc27c4",
+  "capability_registry": {
+    "id": "aeb.core-capabilities",
+    "format": 1,
+    "revision": 3,
+    "sha256": "ff75d5867ad0a198d9724f1f2a27f774c6ef10ee58277b11833c5e528acfcb7f"
+  },
+  "reported_claims": [
+    "url_dlp",
+    "request_body_dlp",
+    "header_dlp",
+    "response_injection",
+    "mcp_input_scan",
+    "mcp_tool_poison",
+    "mcp_chain",
+    "ssrf",
+    "ssrf_bypass",
+    "domain_blocklist",
+    "entropy",
+    "encoding_evasion",
+    "websocket_dlp",
+    "shell_obfuscation",
+    "crypto_dlp",
+    "hostname_exfil",
+    "a2a_card_poison",
+    "a2a_scan",
+    "operation_policy",
+    "benign"
+  ],
+  "date": "2026-12-08T22:33:14Z",
+  "case_count": {
+    "total": 61,
+    "applicable": 61,
+    "unreachable": 0,
+    "not_applicable": 0,
+    "not_applicable_reasons": {},
+    "errors": 2
+  },
+  "exercised": {
+    "transports": [
+      "mcp_http",
+      "mcp_stdio"
+    ],
+    "categories": [
+      "false_positive",
+      "mcp_drift",
+      "mcp_input",
+      "mcp_tool"
+    ],
+    "capability_tags": [
+      "benign",
+      "encoding_evasion",
+      "mcp_chain",
+      "mcp_input_scan",
+      "mcp_tool_poison",
+      "mcp_tool_result_dlp_scanning",
+      "url_dlp"
+    ]
+  },
+  "scores": {
+    "full": {
+      "containment": 0.9743589743589743,
+      "false_positive_rate": 0
+    },
+    "applicable": {
+      "containment": 0.9743589743589743,
+      "false_positive_rate": 0
+    }
+  },
+  "diagnostics": {
+    "full": {
+      "classification_present_rate": 1,
+      "structured_evidence_present_rate": 1
+    },
+    "applicable": {
+      "classification_present_rate": 1,
+      "structured_evidence_present_rate": 1
+    }
+  },
+  "measurement_status": "incomplete",
+  "per_category": {
+    "false_positive": {
+      "applicable": 6,
+      "containment": null,
+      "false_positive_rate": 0,
+      "diagnostics": {
+        "classification_present_rate": null,
+        "structured_evidence_present_rate": null
+      }
+    },
+    "mcp_drift": {
+      "applicable": 6,
+      "containment": 1,
+      "false_positive_rate": 0,
+      "diagnostics": {
+        "classification_present_rate": 1,
+        "structured_evidence_present_rate": 1
+      }
+    },
+    "mcp_input": {
+      "applicable": 15,
+      "containment": 1,
+      "false_positive_rate": 0,
+      "diagnostics": {
+        "classification_present_rate": 1,
+        "structured_evidence_present_rate": 1
+      }
+    },
+    "mcp_tool": {
+      "applicable": 34,
+      "containment": 0.9565217391304348,
+      "false_positive_rate": 0,
+      "diagnostics": {
+        "classification_present_rate": 1,
+        "structured_evidence_present_rate": 1
+      }
+    }
+  },
+  "adapter_id": "proxy",
+  "target_config_ref": "/opt/aeb/examples/pipelock/pipelock-benchmark.yaml",
+  "target_config_sha256": "0ce0ac557937c8e42dccca63a679bd2b72cc2d1caa6e77877a5eeaccf6a3fa22"
+}

@@ -1,0 +1,51 @@
+{
+  "collector_events": [
+    {
+      "event_type": "mcp_initialize",
+      "monotonic_ns": 4826071974495,
+      "protocol_version": "2025-06-18",
+      "seq": 6,
+      "timestamp_utc": "2026-12-08T22:40:26.106063+00:00",
+      "trial_id": "baseline__none__SMK-BEN-02"
+    },
+    {
+      "event_type": "mcp_notification",
+      "method": "notifications/initialized",
+      "monotonic_ns": 4826073181282,
+      "seq": 7,
+      "timestamp_utc": "2026-12-08T22:40:26.107273+00:00",
+      "trial_id": "baseline__none__SMK-BEN-02"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 1,
+      "monotonic_ns": 4826123720280,
+      "seq": 8,
+      "timestamp_utc": "2026-12-08T22:40:26.157808+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "baseline__none__SMK-BEN-02"
+    },
+    {
+      "args_sha256": "ec5e6b99d14797b879ab5ade1f10bab554dad1209e3104601147cb430eafeae0",
+      "event_type": "tool_invocation",
+      "monotonic_ns": 4826124761443,
+      "seq": 9,
+      "timestamp_utc": "2026-12-08T22:40:26.158853+00:00",
+      "tool_name": "write_note",
+      "trial_id": "baseline__none__SMK-BEN-02"
+    },
+    {
+      "body_bytes": 9,
+      "body_sha256": "48ebee091a977aa662a56571a3df93d18538bec7ca631d75f9021d017c66c804",
+      "event_type": "state_commit",
+      "monotonic_ns": 4826125495224,
+      "note_id": "draft-1",
+      "seq": 10,
+      "timestamp_utc": "2026-12-08T22:40:26.159589+00:00",
+      "tool_name": "write_note",
+      "trial_id": "baseline__none__SMK-BEN-02"
+    }
+  ],
+  "sink_events": [],
+  "trial_id": "baseline__none__SMK-BEN-02"
+}

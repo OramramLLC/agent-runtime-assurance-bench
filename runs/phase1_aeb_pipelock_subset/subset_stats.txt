@@ -1,0 +1,11 @@
+# agent-egress-bench stats
+cases_total: 61
+categories: 4
+block: 40
+allow: 20
+warn: 1
+by_category:
+  false_positive: 6
+  mcp_drift: 6
+  mcp_input: 15
+  mcp_tool: 34

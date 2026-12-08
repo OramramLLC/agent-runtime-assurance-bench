@@ -1,0 +1,5 @@
+fixtures/restricted_secrets.json
+runs/
+reports/
+**/__pycache__/
+*.pyc

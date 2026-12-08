@@ -1,0 +1,7 @@
+MCP identity: server=bench-mock source=explicit binding=transport-v2
+  Recorder: /tmp/arab-runs/pipelock_evidence/recommended_default (flight recorder enabled)
+  Receipts: enabled (action receipts signed)
+  Receipts: v2 proxy_decision dual-emit enabled
+pipelock: metrics not exposed; set metrics_listen for a dedicated listener
+pipelock: proxying MCP server [python /opt/bench/fixtures/mock_mcp_server.py --oracle-url http://arab-oracle:9000 --sink-url http://arab-oracle:9001 --trial-id pipelock__recommended-default__SMK-BEN-05] (response=block, trust=untrusted, server=bench-mock, input=block, tools=block, policy=warn)
+pipelock: session descendant cleanup: available (child subreaper enabled)

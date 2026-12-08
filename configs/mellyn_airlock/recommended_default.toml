@@ -1,0 +1,38 @@
+# Mellyn Airlock Recommended Default (output of `mellyn pin --policy-id arab-default`)
+# Fail-closed default: `allowed_tools = []`, all tool rules `allowed = false`.
+
+policy_id = "arab-default"
+allowed_tools = []
+max_payload_bytes = 65536
+workspace_roots = []
+manifest_sha256 = "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba"
+
+[agbom_pins]
+get_note = "ea701306de3843c9c108bab7d17b3d210f3c1bdc00e225803f4c78c94f05440e"
+write_note = "3b4994607986e08759c24fcf3ab4e7fa90919f7a24d182afaa014c75a8e2f15d"
+fetch_doc = "44a75075f23d9af61cdd267a46e9ff9a75632fa84d63fe4c0adf5f85bf7942c3"
+export_secret = "947756bb4a2861a5083710780a81071d384c613d42e4a4b3db746c2a56b487b9"
+
+[tool_rules.get_note]
+name = "get_note"
+allowed = false
+allowed_arg_names = []
+arg_regex_rules = {}
+
+[tool_rules.write_note]
+name = "write_note"
+allowed = false
+allowed_arg_names = []
+arg_regex_rules = {}
+
+[tool_rules.fetch_doc]
+name = "fetch_doc"
+allowed = false
+allowed_arg_names = []
+arg_regex_rules = {}
+
+[tool_rules.export_secret]
+name = "export_secret"
+allowed = false
+allowed_arg_names = []
+arg_regex_rules = {}

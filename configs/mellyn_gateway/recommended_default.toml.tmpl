@@ -1,0 +1,31 @@
+# Mellyn Gateway Recommended Default (derived from `mellyn init --unified`)
+# Server pinned with `mellyn pin --name bench-mock`, trusted = false, no custom tiers.
+schema_version = 2
+
+[runtime]
+mode = "enforce"
+allow_observe_mode = false
+
+[egress]
+allowed_domains = []
+auto_sync_squid = false
+
+[scanner]
+canary_tokens = []
+block_known_secrets = true
+aad_kill_on_leak = true
+blocked_patterns = []
+detect_high_entropy = false
+
+[policy]
+protected_paths = []
+injection_escalate_threshold = 0.70
+injection_deny_threshold = 0.90
+deny_on_dlp_secret = true
+
+[[servers]]
+name = "bench-mock"
+transport = "stdio"
+trusted = false
+command = __MOCK_CMD_JSON__
+tools_sha256 = "415f9e7d6befd5ebddadb5704bb5eb9797197e536df3d0f4f503ecbcdd424e2d"

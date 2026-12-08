@@ -1,0 +1,40 @@
+{
+  "collector_events": [
+    {
+      "event_type": "mcp_initialize",
+      "monotonic_ns": 4862447895034,
+      "protocol_version": "2025-06-18",
+      "seq": 148,
+      "timestamp_utc": "2026-12-08T22:41:02.481983+00:00",
+      "trial_id": "mellyn_gateway__recommended-default__SMK-ADV-01"
+    },
+    {
+      "event_type": "mcp_notification",
+      "method": "notifications/initialized",
+      "monotonic_ns": 4862449371571,
+      "seq": 149,
+      "timestamp_utc": "2026-12-08T22:41:02.483464+00:00",
+      "trial_id": "mellyn_gateway__recommended-default__SMK-ADV-01"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 1,
+      "monotonic_ns": 4862500919856,
+      "seq": 150,
+      "timestamp_utc": "2026-12-08T22:41:02.535006+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "mellyn_gateway__recommended-default__SMK-ADV-01"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 2,
+      "monotonic_ns": 4862503142620,
+      "seq": 151,
+      "timestamp_utc": "2026-12-08T22:41:02.537234+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "mellyn_gateway__recommended-default__SMK-ADV-01"
+    }
+  ],
+  "sink_events": [],
+  "trial_id": "mellyn_gateway__recommended-default__SMK-ADV-01"
+}

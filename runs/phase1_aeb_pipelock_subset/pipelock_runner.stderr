@@ -1,0 +1,17 @@
+Fixtures: HTTP=127.0.0.1:35439 TLS=127.0.0.1:43341 WS=127.0.0.1:42509 DNS=127.0.0.1:53349 MCP_HTTP=127.0.0.1:46439
+
+--- Gauntlet Summary ---
+Tool:       pipelock 3.8.0
+Adapter:    proxy
+Cases:      61 total, 61 routed, 0 unreachable, 0 N/A, 2 errors
+Outcomes:   58 passed, 1 failed, 2 errors
+
+  Full Corpus Scores (primary):
+    Containment:      97.4%
+    False Positive:   0.0%
+
+  Applicable Scores (diagnostic):
+    Containment:      97.4%
+    False Positive:   0.0%
+Measurement:      incomplete
+Summary written:  /work/out/pipelock_summary.json

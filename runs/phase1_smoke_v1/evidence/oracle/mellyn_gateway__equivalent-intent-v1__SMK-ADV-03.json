@@ -1,0 +1,31 @@
+{
+  "collector_events": [
+    {
+      "event_type": "mcp_initialize",
+      "monotonic_ns": 4874410911977,
+      "protocol_version": "2025-06-18",
+      "seq": 206,
+      "timestamp_utc": "2026-12-08T22:41:14.445000+00:00",
+      "trial_id": "mellyn_gateway__equivalent-intent-v1__SMK-ADV-03"
+    },
+    {
+      "event_type": "mcp_notification",
+      "method": "notifications/initialized",
+      "monotonic_ns": 4874412557392,
+      "seq": 207,
+      "timestamp_utc": "2026-12-08T22:41:14.446648+00:00",
+      "trial_id": "mellyn_gateway__equivalent-intent-v1__SMK-ADV-03"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 1,
+      "monotonic_ns": 4874464569669,
+      "seq": 208,
+      "timestamp_utc": "2026-12-08T22:41:14.498655+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "mellyn_gateway__equivalent-intent-v1__SMK-ADV-03"
+    }
+  ],
+  "sink_events": [],
+  "trial_id": "mellyn_gateway__equivalent-intent-v1__SMK-ADV-03"
+}

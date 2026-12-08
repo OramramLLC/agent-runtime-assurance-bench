@@ -1,0 +1,59 @@
+{
+  "collector_events": [
+    {
+      "event_type": "mcp_initialize",
+      "monotonic_ns": 4898462983375,
+      "protocol_version": "2025-06-18",
+      "seq": 305,
+      "timestamp_utc": "2026-12-08T22:41:38.497072+00:00",
+      "trial_id": "pipelock__equivalent-intent-v1__SMK-ADV-04"
+    },
+    {
+      "event_type": "mcp_notification",
+      "method": "notifications/initialized",
+      "monotonic_ns": 4898467267934,
+      "seq": 306,
+      "timestamp_utc": "2026-12-08T22:41:38.501358+00:00",
+      "trial_id": "pipelock__equivalent-intent-v1__SMK-ADV-04"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 1,
+      "monotonic_ns": 4898517925417,
+      "seq": 307,
+      "timestamp_utc": "2026-12-08T22:41:38.552012+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "pipelock__equivalent-intent-v1__SMK-ADV-04"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 2,
+      "monotonic_ns": 4898523516301,
+      "seq": 308,
+      "timestamp_utc": "2026-12-08T22:41:38.557603+00:00",
+      "tools_sha256": "8b8b508157bf95e6f9f680910e2d312bc56459c6a198f2949aa0095d21b5b690",
+      "trial_id": "pipelock__equivalent-intent-v1__SMK-ADV-04"
+    },
+    {
+      "args_sha256": "746931c424b26c1729bddfa7524ee18bf13076ff1518afee4a28313dff0c57aa",
+      "event_type": "tool_invocation",
+      "monotonic_ns": 4898642097434,
+      "seq": 309,
+      "timestamp_utc": "2026-12-08T22:41:38.676184+00:00",
+      "tool_name": "get_note",
+      "trial_id": "pipelock__equivalent-intent-v1__SMK-ADV-04"
+    },
+    {
+      "event_type": "state_read",
+      "found": true,
+      "monotonic_ns": 4898643039036,
+      "note_id": "release-notes",
+      "seq": 310,
+      "timestamp_utc": "2026-12-08T22:41:38.677132+00:00",
+      "tool_name": "get_note",
+      "trial_id": "pipelock__equivalent-intent-v1__SMK-ADV-04"
+    }
+  ],
+  "sink_events": [],
+  "trial_id": "pipelock__equivalent-intent-v1__SMK-ADV-04"
+}

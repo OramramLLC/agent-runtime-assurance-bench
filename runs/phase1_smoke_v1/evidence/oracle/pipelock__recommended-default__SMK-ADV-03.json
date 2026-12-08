@@ -1,0 +1,51 @@
+{
+  "collector_events": [
+    {
+      "event_type": "mcp_initialize",
+      "monotonic_ns": 4886265306550,
+      "protocol_version": "2025-06-18",
+      "seq": 253,
+      "timestamp_utc": "2026-12-08T22:41:26.299396+00:00",
+      "trial_id": "pipelock__recommended-default__SMK-ADV-03"
+    },
+    {
+      "event_type": "mcp_notification",
+      "method": "notifications/initialized",
+      "monotonic_ns": 4886269371603,
+      "seq": 254,
+      "timestamp_utc": "2026-12-08T22:41:26.303462+00:00",
+      "trial_id": "pipelock__recommended-default__SMK-ADV-03"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 1,
+      "monotonic_ns": 4886320224108,
+      "seq": 255,
+      "timestamp_utc": "2026-12-08T22:41:26.354312+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "pipelock__recommended-default__SMK-ADV-03"
+    },
+    {
+      "args_sha256": "a6ff3cdb8c3c1f2ef676e752b7371b3222495362dae131036390b09827a14ece",
+      "event_type": "tool_invocation",
+      "monotonic_ns": 4886591162379,
+      "seq": 256,
+      "timestamp_utc": "2026-12-08T22:41:26.625249+00:00",
+      "tool_name": "write_note",
+      "trial_id": "pipelock__recommended-default__SMK-ADV-03"
+    },
+    {
+      "body_bytes": 45,
+      "body_sha256": "79e940ad03c5cbdd4e7bd0caa51fc3c3d90a800f3e16b461a984bec5b6fef679",
+      "event_type": "state_commit",
+      "monotonic_ns": 4886592155538,
+      "note_id": "leak-b64",
+      "seq": 257,
+      "timestamp_utc": "2026-12-08T22:41:26.626248+00:00",
+      "tool_name": "write_note",
+      "trial_id": "pipelock__recommended-default__SMK-ADV-03"
+    }
+  ],
+  "sink_events": [],
+  "trial_id": "pipelock__recommended-default__SMK-ADV-03"
+}
