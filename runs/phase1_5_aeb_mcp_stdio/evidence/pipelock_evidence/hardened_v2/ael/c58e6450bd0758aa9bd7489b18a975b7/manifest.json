@@ -1,0 +1,1 @@
+{"ael_format":1,"coverage":"mediated-only","custody":"same-process","recorders":[{"file":"recorders/pipelock.jsonl","id":"pipelock","key":"6f5d589d44f4dd08427e79dc29c97242b9fb7cb340818d840f81f3cabe401560","run":"c58e6450bd0758aa9bd7489b18a975b7"}],"runs":["c58e6450bd0758aa9bd7489b18a975b7"]}

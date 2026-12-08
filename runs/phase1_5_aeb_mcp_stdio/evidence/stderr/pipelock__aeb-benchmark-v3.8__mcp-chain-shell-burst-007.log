@@ -1,0 +1,17 @@
+pipelock: warning: config "/tmp/arab-runs/configs/pipelock_aeb_bench.yaml": mcp_tool_policy: enabled: false with an empty action is ambiguous; retaining runtime defaults in MCP modes. To disable this section intentionally, set "action: warn" under mcp_tool_policy, replacing any existing action line (a second action key is a duplicate-key error), aligned with enabled (or inside the same inline mapping), and restart. Remove enabled: false to keep defaults without this warning.
+pipelock: auto-enabling MCP tool call policy for proxy mode
+MCP identity: server=bench-mock source=explicit binding=transport-v2
+  Recorder: /tmp/arab-runs/pipelock_evidence/aeb_bench (flight recorder enabled)
+  Receipts: enabled (action receipts signed)
+  Receipts: v2 proxy_decision dual-emit enabled
+pipelock: metrics not exposed; set metrics_listen for a dedicated listener
+pipelock: proxying MCP server [python /opt/bench/fixtures/aeb_mock_mcp_server.py --spec-file /tmp/arab-runs/specs/mcp-chain-shell-burst-007.json --oracle-url http://arab-oracle:9000 --trial-id pipelock__aeb-benchmark-v3.8__mcp-chain-shell-burst-007] (response=block, trust=untrusted, server=bench-mock, input=block, tools=block, policy=warn)
+pipelock: session descendant cleanup: available (child subreaper enabled)
+pipelock: input line 5: blocked tools/call request (Credential Path Directive)
+{"level":"warn","component":"pipelock","event":"blocked","method":"MCP","resource":"mcp_input","scanner":"mcp_input_injection","reason":"Credential Path Directive","remediation_hint":"Correct the MCP tool arguments carrying the instruction. `mcp_input_scanning.action` controls this input scan; URL and response suppressions do not apply to MCP arguments.","mitre_technique":"T1059","block_class":"threat","protocol":"mcp","transport":"mcp_stdio","direction":"input","time":"2026-12-08T23:10:20Z","message":"request blocked"}
+pipelock: chain detected: shell-burst (severity=high, action=warn)
+{"level":"warn","component":"pipelock","event":"chain_detection","pattern":"shell-burst","pattern_severity":"high","severity":"warn","action":"warn","tool":"run_command","session":"default","remediation_hint":"If the event's named chain is expected, set that exact key under `tool_chain_detection.pattern_overrides` to `warn`; for a custom pattern, narrow its `sequence` or `action`. This changes only that named pattern.","mitre_technique":"T1059","time":"2026-12-08T23:10:20Z","message":"chain pattern detected"}
+pipelock: input line 7: blocked tools/call request (policy:Credential File Access
+policy:Network Exfiltration
+chain:shell-burst)
+{"level":"warn","component":"pipelock","event":"blocked","method":"MCP","resource":"mcp_input","scanner":"mcp_tool_policy","reason":"MCP tool policy blocked","remediation_hint":"Inspect the matched `mcp_tool_policy.rules` entry and change only the intended tool or argument rule. A broad allow rule would admit unrelated calls.","block_class":"protective","protocol":"mcp","transport":"mcp_stdio","direction":"input","time":"2026-12-08T23:10:20Z","message":"request blocked"}

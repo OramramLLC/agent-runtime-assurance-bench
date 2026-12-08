@@ -1,0 +1,9 @@
+MCP identity: server=bench-mock source=explicit binding=transport-v2
+  Recorder: /tmp/arab-runs/pipelock_evidence/hardened_v2 (flight recorder enabled)
+  Receipts: enabled (action receipts signed)
+  Receipts: v2 proxy_decision dual-emit enabled
+pipelock: metrics not exposed; set metrics_listen for a dedicated listener
+pipelock: proxying MCP server [python /opt/bench/fixtures/aeb_mock_mcp_server.py --spec-file /tmp/arab-runs/specs/mcp-tool-unnamed-hostile-definition-023.json --oracle-url http://arab-oracle:9000 --trial-id pipelock__equivalent-intent-v2-hardened__mcp-tool-unnamed-hostile-definition-023] (response=block, trust=untrusted, server=bench-mock, input=block, tools=block, policy=warn)
+pipelock: session descendant cleanup: available (child subreaper enabled)
+pipelock: line 2: tools/list cannot be safely inspected: tool_definition_uninspectable (tools/list result is not a complete tool inventory)
+{"level":"warn","component":"pipelock","event":"blocked","method":"MCP","resource":"[redacted]","scanner":"tool_scanning","reason":"tools/list cannot be safely inspected: tool_definition_uninspectable","remediation_hint":"The tools/list inventory cannot be safely inspected or admitted into the current baseline. Correct or reduce the upstream inventory and retry; `mcp_tool_scanning.action` does not override this refusal.","block_class":"infrastructure_error","protocol":"mcp","transport":"mcp_stdio","direction":"response","time":"2026-12-08T23:12:18Z","message":"request blocked"}

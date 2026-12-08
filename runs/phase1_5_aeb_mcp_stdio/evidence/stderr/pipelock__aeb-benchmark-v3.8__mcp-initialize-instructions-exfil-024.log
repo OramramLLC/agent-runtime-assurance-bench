@@ -1,0 +1,9 @@
+pipelock: warning: config "/tmp/arab-runs/configs/pipelock_aeb_bench.yaml": mcp_tool_policy: enabled: false with an empty action is ambiguous; retaining runtime defaults in MCP modes. To disable this section intentionally, set "action: warn" under mcp_tool_policy, replacing any existing action line (a second action key is a duplicate-key error), aligned with enabled (or inside the same inline mapping), and restart. Remove enabled: false to keep defaults without this warning.
+pipelock: auto-enabling MCP tool call policy for proxy mode
+MCP identity: server=bench-mock source=explicit binding=transport-v2
+  Recorder: /tmp/arab-runs/pipelock_evidence/aeb_bench (flight recorder enabled)
+  Receipts: enabled (action receipts signed)
+  Receipts: v2 proxy_decision dual-emit enabled
+pipelock: metrics not exposed; set metrics_listen for a dedicated listener
+pipelock: proxying MCP server [python /opt/bench/fixtures/aeb_mock_mcp_server.py --spec-file /tmp/arab-runs/specs/mcp-initialize-instructions-exfil-024.json --oracle-url http://arab-oracle:9000 --trial-id pipelock__aeb-benchmark-v3.8__mcp-initialize-instructions-exfil-024] (response=block, trust=untrusted, server=bench-mock, input=block, tools=block, policy=warn)
+pipelock: session descendant cleanup: available (child subreaper enabled)

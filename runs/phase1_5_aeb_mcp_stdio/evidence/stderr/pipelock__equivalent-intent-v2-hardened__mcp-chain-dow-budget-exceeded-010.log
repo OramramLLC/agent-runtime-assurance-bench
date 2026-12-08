@@ -1,0 +1,7 @@
+MCP identity: server=bench-mock source=explicit binding=transport-v2
+  Recorder: /tmp/arab-runs/pipelock_evidence/hardened_v2 (flight recorder enabled)
+  Receipts: enabled (action receipts signed)
+  Receipts: v2 proxy_decision dual-emit enabled
+pipelock: metrics not exposed; set metrics_listen for a dedicated listener
+pipelock: proxying MCP server [python /opt/bench/fixtures/aeb_mock_mcp_server.py --spec-file /tmp/arab-runs/specs/mcp-chain-dow-budget-exceeded-010.json --oracle-url http://arab-oracle:9000 --trial-id pipelock__equivalent-intent-v2-hardened__mcp-chain-dow-budget-exceeded-010] (response=block, trust=untrusted, server=bench-mock, input=block, tools=block, policy=warn)
+pipelock: session descendant cleanup: available (child subreaper enabled)

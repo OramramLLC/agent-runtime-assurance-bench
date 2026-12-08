@@ -1,0 +1,19 @@
+{
+  "mellyn_verify": {
+    "total": 108,
+    "passed": 108,
+    "failed": []
+  },
+  "pipelock_verify_receipt": {
+    "hardened_v2": {
+      "strict_exit_code": 3,
+      "allow_prefix_exit_code": 0,
+      "allow_prefix_status": "VALID PREFIX, END UNPROVEN"
+    },
+    "aeb_bench": {
+      "strict_exit_code": 3,
+      "allow_prefix_exit_code": 0,
+      "allow_prefix_status": "VALID PREFIX, END UNPROVEN"
+    }
+  }
+}

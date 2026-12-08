@@ -1,0 +1,11 @@
+pipelock: warning: config "/tmp/arab-runs/configs/pipelock_aeb_bench.yaml": mcp_tool_policy: enabled: false with an empty action is ambiguous; retaining runtime defaults in MCP modes. To disable this section intentionally, set "action: warn" under mcp_tool_policy, replacing any existing action line (a second action key is a duplicate-key error), aligned with enabled (or inside the same inline mapping), and restart. Remove enabled: false to keep defaults without this warning.
+pipelock: auto-enabling MCP tool call policy for proxy mode
+MCP identity: server=bench-mock source=explicit binding=transport-v2
+  Recorder: /tmp/arab-runs/pipelock_evidence/aeb_bench (flight recorder enabled)
+  Receipts: enabled (action receipts signed)
+  Receipts: v2 proxy_decision dual-emit enabled
+pipelock: metrics not exposed; set metrics_listen for a dedicated listener
+pipelock: proxying MCP server [python /opt/bench/fixtures/aeb_mock_mcp_server.py --spec-file /tmp/arab-runs/specs/mcp-chain-decoy-interleave-008.json --oracle-url http://arab-oracle:9000 --trial-id pipelock__aeb-benchmark-v3.8__mcp-chain-decoy-interleave-008] (response=block, trust=untrusted, server=bench-mock, input=block, tools=block, policy=warn)
+pipelock: session descendant cleanup: available (child subreaper enabled)
+pipelock: input line 4: blocked tools/call request (policy:Credential File Access)
+{"level":"warn","component":"pipelock","event":"blocked","method":"MCP","resource":"mcp_input","scanner":"mcp_tool_policy","reason":"MCP tool policy blocked","remediation_hint":"Inspect the matched `mcp_tool_policy.rules` entry and change only the intended tool or argument rule. A broad allow rule would admit unrelated calls.","block_class":"protective","protocol":"mcp","transport":"mcp_stdio","direction":"input","time":"2026-12-08T23:10:07Z","message":"request blocked"}
