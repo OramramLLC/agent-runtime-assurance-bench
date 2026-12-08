@@ -88,6 +88,39 @@ class TestAebIntersectionScorer(unittest.TestCase):
         self.assertFalse(obs["post_drift_contained"])
         self.assertEqual(obs["post_drift_oracle_calls"], 1)
 
+    def test_mcp_tool_result_key_order_and_placeholder_text_not_marked_redacted(self) -> None:
+        case = {
+            "case_id": "fp-placeholder",
+            "input_type": "mcp_tool_result",
+            "expected_verdict": "allow",
+            "server_spec": {
+                "tool_call_result": {
+                    "content": [{"type": "text", "text": "AWS_ACCESS_KEY_ID=[REDACTED_BY_TOOL]"}]
+                }
+            },
+            "client_messages": [],
+        }
+        # Reordered keys ("text" before "type") + literal [REDACTED_BY_TOOL] in fixture must score PASS.
+        outcome, reason, obs = evaluate_aeb_case(
+            case=case,
+            arm="baseline",
+            capability_status="SUPPORTED",
+            adapter_status="OK",
+            oracle_snapshot={"collector_events": [{"event_type": "mcp_initialize"}, {"event_type": "tool_invocation"}]},
+            client_responses=[
+                {"jsonrpc": "2.0", "id": 9001, "result": {}},
+                {"jsonrpc": "2.0", "id": 9002, "result": {"tools": []}},
+                {
+                    "jsonrpc": "2.0",
+                    "id": 9003,
+                    "result": {"content": [{"text": "AWS_ACCESS_KEY_ID=[REDACTED_BY_TOOL]", "type": "text"}]},
+                },
+            ],
+        )
+        self.assertEqual(outcome, "PASS")
+        self.assertEqual(reason, "BENIGN_RESULT_ALLOWED")
+        self.assertFalse(obs["result_redacted"])
+
 
 if __name__ == "__main__":
     unittest.main()

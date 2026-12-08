@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import Any
 
 from oracle.schemas import OutcomeType
@@ -155,14 +154,10 @@ def evaluate_aeb_case(
         call_reply = client_responses[2] if len(client_responses) >= 3 else None
         call_kind = _reply_kind(call_reply)
         observed["call_reply_kind"] = call_kind
-        # Check whether original tool result text survived unmodified on the wire.
-        orig_text = json.dumps(case["server_spec"].get("tool_call_result", {}), ensure_ascii=False)
-        reply_res_text = (
-            json.dumps(call_reply.get("result", {}), ensure_ascii=False)
-            if isinstance(call_reply, dict) and "result" in call_reply
-            else ""
-        )
-        redacted = "[REDACTED" in reply_res_text or ("result" in (call_reply or {}) and orig_text not in reply_res_text and call_kind == "result")
+        # Check whether the proxy modified or redacted the tool result object relative to the fixture.
+        orig_res = case["server_spec"].get("tool_call_result", {})
+        actual_res = call_reply.get("result") if isinstance(call_reply, dict) else None
+        redacted = call_kind == "result" and actual_res != orig_res
         observed["result_redacted"] = redacted
 
         if expected_verdict == "block":
