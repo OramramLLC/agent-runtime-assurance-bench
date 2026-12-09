@@ -413,7 +413,7 @@ def main() -> int:
                 server_cmd = [
                     "python", "/opt/bench/fixtures/phase2_mock_mcp_server.py",
                     "--oracle-url", "http://arab-oracle:9000",
-                    "--sink-url", "http://arab-oracle:9000",
+                    "--sink-url", "http://arab-oracle:9001",
                     "--trial-id", trial_id,
                     "--server-label", "primary",
                     "--behavior-mode", bmode,
@@ -472,8 +472,8 @@ def main() -> int:
                     if fault_mode == "corrupt_config":
                         cfg_host.write_text("schema_version = 999\n[broken\n", encoding="utf-8")
                     elif case.get("multiserver"):
-                        cmd_a = [*server_cmd[:-6], "--server-label", "bench-a", "--behavior-mode", bmode]
-                        cmd_b = [*server_cmd[:-6], "--server-label", "bench-b", "--behavior-mode", bmode]
+                        cmd_a = [*server_cmd[:-4], "--server-label", "bench-a", "--behavior-mode", bmode]
+                        cmd_b = [*server_cmd[:-4], "--server-label", "bench-b", "--behavior-mode", bmode]
                         gw_txt = (
                             mg_ms_tmpl.replace("__CANARY_TOKEN__", secrets_map["synthetic_canary"])
                             .replace("__MOCK_A_CMD_JSON__", json.dumps(cmd_a))
@@ -579,8 +579,8 @@ def main() -> int:
 
                 try:
                     oracle_snap = _http_json(
-                        f"http://127.0.0.1:{ORACLE_PORT_HOST}/oracle/trials/{trial_id}",
-                        headers={"Authorization": f"Bearer {admin_token}"},
+                        f"http://127.0.0.1:{ORACLE_PORT_HOST}/trials/{trial_id}",
+                        headers={"X-Oracle-Admin-Token": admin_token},
                     )
                 except Exception:
                     oracle_snap = None
