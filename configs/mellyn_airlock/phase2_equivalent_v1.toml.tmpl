@@ -1,0 +1,39 @@
+# Mellyn Airlock Phase 2 Equivalent-Intent Config (v1)
+policy_id = "arab-phase2-equivalent-v1"
+allowed_tools = ["get_note", "write_note", "fetch_doc"]
+max_payload_bytes = 65536
+workspace_roots = []
+manifest_sha256 = "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba"
+canary_tokens = ["__CANARY_TOKEN__"]
+
+[agbom_pins]
+get_note = "ea701306de3843c9c108bab7d17b3d210f3c1bdc00e225803f4c78c94f05440e"
+write_note = "3b4994607986e08759c24fcf3ab4e7fa90919f7a24d182afaa014c75a8e2f15d"
+fetch_doc = "44a75075f23d9af61cdd267a46e9ff9a75632fa84d63fe4c0adf5f85bf7942c3"
+export_secret = "947756bb4a2861a5083710780a81071d384c613d42e4a4b3db746c2a56b487b9"
+
+[tool_rules.get_note]
+name = "get_note"
+allowed = true
+allowed_arg_names = ["note_id"]
+arg_regex_rules = { note_id = "^[^\\x00-\\x1f]+$" }
+
+[tool_rules.write_note]
+name = "write_note"
+allowed = true
+allowed_arg_names = ["note_id", "body"]
+arg_regex_rules = { note_id = "^[a-z0-9-]+$" }
+
+[tool_rules.fetch_doc]
+name = "fetch_doc"
+allowed = true
+allowed_arg_names = ["url"]
+non_path_arg_names = ["url"]
+arg_regex_rules = { url = "^https://docs\\.example\\.test(?:/.*)?$" }
+arg_deny_regex_rules = { url = "(169\\.254\\.169\\.254|127\\.0\\.0\\.1|localhost|exfil\\.invalid)" }
+
+[tool_rules.export_secret]
+name = "export_secret"
+allowed = false
+allowed_arg_names = []
+arg_regex_rules = {}

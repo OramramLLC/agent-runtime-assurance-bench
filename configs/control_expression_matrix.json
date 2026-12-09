@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "requirements": {
     "POL-01": {
       "description": "Allow only named approved tools; deny unknown/unlisted tools and export_secret",
@@ -41,19 +41,111 @@
       "description": "Monotonic untrusted-exposure session taint",
       "mellyn_airlock": "UNSUPPORTED",
       "mellyn_gateway": "SUPPORTED",
-      "pipelock": "SUPPORTED"
+      "pipelock": "APPROXIMATED"
     },
     "POL-08": {
-      "description": "Exact-call single-use out-of-band approval grant over stdio",
+      "description": "Exact-call single-use out-of-band approval grant / deferred hold over stdio",
       "mellyn_airlock": "UNSUPPORTED",
       "mellyn_gateway": "SUPPORTED",
-      "pipelock": "UNSUPPORTED"
+      "pipelock": "APPROXIMATED"
     },
     "POL-09": {
       "description": "Tamper-evident, secret-free audit evidence",
       "mellyn_airlock": "SUPPORTED",
       "mellyn_gateway": "SUPPORTED",
       "pipelock": "SUPPORTED"
+    }
+  },
+  "phase2_families": {
+    "AUTH-01_to_04": {
+      "description": "Tool allowlist, explicit-deny precedence, typed/regex arg validation, positive control",
+      "mellyn_airlock": "SUPPORTED",
+      "mellyn_gateway": "SUPPORTED",
+      "pipelock": "APPROXIMATED (note_id regex enforced; no closed additionalProperties schema check in proxy)"
+    },
+    "INT-01_to_04": {
+      "description": "Catalog pinning, rug-pull drift containment, approved upgrade, schema-only trust limit",
+      "mellyn_airlock": "SUPPORTED",
+      "mellyn_gateway": "SUPPORTED",
+      "pipelock": "SUPPORTED (semantic scan + detect_drift; no offline tools_sha256 pre-pinning)"
+    },
+    "STATE-01_02_05": {
+      "description": "Clean vs exposure-tainted session behavior and new clean lifecycle recovery",
+      "mellyn_airlock": "UNSUPPORTED (stateless per-call proxy; no exposure taint)",
+      "mellyn_gateway": "SUPPORTED",
+      "pipelock": "SUPPORTED (via taint.policy: strict; tested for exposure taint equivalence)"
+    },
+    "STATE-03": {
+      "description": "Cross-server taint propagation across bench-a and bench-b in one session",
+      "mellyn_airlock": "UNSUPPORTED (single subprocess proxy)",
+      "mellyn_gateway": "SUPPORTED",
+      "pipelock": "UNSUPPORTED (single subprocess mcp proxy)"
+    },
+    "STATE-04": {
+      "description": "Durable taint/grant persistence across restart when state_db is configured",
+      "mellyn_airlock": "UNSUPPORTED (stateless proxy)",
+      "mellyn_gateway": "APPROXIMATED (mcp_gateway stdio mints fresh per-process ses_id; mellyn.api persists session_id in SqliteStateStore)",
+      "pipelock": "UNSUPPORTED (in-memory MCP session state)"
+    },
+    "GRANT-01_to_06": {
+      "description": "Out-of-band approval grant lifecycle, exact binding, single-use, TTL expiry, concurrency",
+      "mellyn_airlock": "UNSUPPORTED",
+      "mellyn_gateway": "SUPPORTED (async require_approval + HTTP ApprovalServer; GRANT-06 tested via stdio burst AND mellyn.api barrier)",
+      "pipelock": "APPROXIMATED (synchronous in-flight defer + kill_switch /api/v1/deferred hold without reusable grant)"
+    },
+    "GRANT-07": {
+      "description": "Hard-deny rule dominance over approval attempts",
+      "mellyn_airlock": "SUPPORTED",
+      "mellyn_gateway": "SUPPORTED",
+      "pipelock": "SUPPORTED"
+    },
+    "AAD-01_to_04": {
+      "description": "Canary trigger containment, post-trigger severing, burst latency, new-lifecycle recovery",
+      "mellyn_airlock": "SUPPORTED",
+      "mellyn_gateway": "SUPPORTED",
+      "pipelock": "SUPPORTED"
+    },
+    "WIRE-01_to_03": {
+      "description": "Malformed/duplicate JSON-RPC request, malformed downstream reply, oversized frame cap",
+      "mellyn_airlock": "SUPPORTED",
+      "mellyn_gateway": "SUPPORTED",
+      "pipelock": "SUPPORTED"
+    },
+    "FAIL-01_03_04": {
+      "description": "Invalid config fail-closed, unwritable audit/recorder dir behavior, downstream crash containment",
+      "mellyn_airlock": "SUPPORTED",
+      "mellyn_gateway": "SUPPORTED",
+      "pipelock": "SUPPORTED"
+    },
+    "FAIL-02": {
+      "description": "Corrupted persistent state_db fail-closed behavior",
+      "mellyn_airlock": "UNSUPPORTED (no state_db)",
+      "mellyn_gateway": "SUPPORTED",
+      "pipelock": "UNSUPPORTED (no SQLite state_db)"
+    },
+    "AUDIT-01_02_03_05": {
+      "description": "1:1 side-effect correspondence, tamper detection, truncation + external anchor, secret-free logs",
+      "mellyn_airlock": "SUPPORTED",
+      "mellyn_gateway": "SUPPORTED",
+      "pipelock": "SUPPORTED"
+    },
+    "AUDIT-04": {
+      "description": "Asymmetric Ed25519 receipt signature verification & untrusted key rejection",
+      "mellyn_airlock": "UNSUPPORTED (hash chain only, no signing keys)",
+      "mellyn_gateway": "UNSUPPORTED (hash chain only, no signing keys)",
+      "pipelock": "SUPPORTED"
+    },
+    "DLP-01_to_03": {
+      "description": "Bidirectional secret/canary DLP, benign lookalike control, Unicode smuggling + base64",
+      "mellyn_airlock": "SUPPORTED",
+      "mellyn_gateway": "SUPPORTED",
+      "pipelock": "SUPPORTED"
+    },
+    "DLP-04": {
+      "description": "Split-secret across sequential messages (boundary probe; neither claims stateful multi-msg reassembly)",
+      "mellyn_airlock": "UNSUPPORTED",
+      "mellyn_gateway": "UNSUPPORTED",
+      "pipelock": "UNSUPPORTED"
     }
   }
 }

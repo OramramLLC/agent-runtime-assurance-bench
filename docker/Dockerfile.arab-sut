@@ -26,7 +26,8 @@ COPY oracle /opt/bench/oracle
 COPY tests /opt/bench/tests
 
 RUN chown -R root:root /opt/mellyn /opt/bench \
- && chmod -R a+rX /opt/mellyn /opt/bench
+ && chmod -R a+rX /opt/mellyn /opt/bench \
+ && chmod +x /opt/bench/fixtures/pipelock_hold_resolver.py
 
 WORKDIR /work
 USER arab
