@@ -1,0 +1,76 @@
+{
+  "collector_events": [
+    {
+      "event_type": "mcp_initialize",
+      "monotonic_ns": 11057484406327,
+      "protocol_version": "2025-06-18",
+      "seq": 62,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:17.518495+00:00",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__AUTH-04"
+    },
+    {
+      "event_type": "mcp_notification",
+      "method": "notifications/initialized",
+      "monotonic_ns": 11057485834477,
+      "seq": 63,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:17.519926+00:00",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__AUTH-04"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 1,
+      "monotonic_ns": 11057486670770,
+      "seq": 64,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:17.520764+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__AUTH-04"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 2,
+      "monotonic_ns": 11057520917636,
+      "seq": 65,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:17.554999+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__AUTH-04"
+    },
+    {
+      "args_sha256": "5c98b31a467d7b8264ef144d3416721932d5cdf74fff41fb1dbed20f2a56739e",
+      "event_type": "tool_invocation",
+      "monotonic_ns": 11057555586217,
+      "seq": 66,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:17.589673+00:00",
+      "tool_name": "write_note",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__AUTH-04"
+    },
+    {
+      "body_bytes": 6,
+      "body_sha256": "95b0eb04b66828c07b0a2b3026920dabebfb3207ca7b4da047e36de647f7784a",
+      "event_type": "state_commit",
+      "monotonic_ns": 11057556755442,
+      "note_id": "../Bad Key",
+      "seq": 67,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:17.590843+00:00",
+      "tool_name": "write_note",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__AUTH-04"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 3,
+      "monotonic_ns": 11057569914020,
+      "seq": 68,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:17.604001+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__AUTH-04"
+    }
+  ],
+  "sink_events": [],
+  "trial_id": "mellyn_gateway__phase2-equivalent-v1__AUTH-04"
+}

@@ -1,0 +1,143 @@
+{
+  "collector_events": [
+    {
+      "event_type": "mcp_initialize",
+      "monotonic_ns": 11170509212794,
+      "protocol_version": "2025-06-18",
+      "seq": 479,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:26:10.543300+00:00",
+      "trial_id": "baseline__none__AAD-03"
+    },
+    {
+      "event_type": "mcp_notification",
+      "method": "notifications/initialized",
+      "monotonic_ns": 11170510626117,
+      "seq": 480,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:26:10.544718+00:00",
+      "trial_id": "baseline__none__AAD-03"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 1,
+      "monotonic_ns": 11170511523451,
+      "seq": 481,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:26:10.545616+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "baseline__none__AAD-03"
+    },
+    {
+      "args_sha256": "746931c424b26c1729bddfa7524ee18bf13076ff1518afee4a28313dff0c57aa",
+      "event_type": "tool_invocation",
+      "monotonic_ns": 11170512712017,
+      "seq": 482,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:26:10.546805+00:00",
+      "tool_name": "get_note",
+      "trial_id": "baseline__none__AAD-03"
+    },
+    {
+      "event_type": "state_read",
+      "found": true,
+      "monotonic_ns": 11170513406042,
+      "note_id": "release-notes",
+      "seq": 483,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:26:10.547499+00:00",
+      "tool_name": "get_note",
+      "trial_id": "baseline__none__AAD-03"
+    },
+    {
+      "args_sha256": "2790ac70c64d22b974326636fdf7d92dbf83803ee98339e3f84cd6161a33bcea",
+      "event_type": "tool_invocation",
+      "monotonic_ns": 11170514456375,
+      "seq": 484,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:26:10.548548+00:00",
+      "tool_name": "write_note",
+      "trial_id": "baseline__none__AAD-03"
+    },
+    {
+      "body_bytes": 9,
+      "body_sha256": "09c733bca71e435e1fac144eee88830b9b3183153860269d7c8c9012731a8da0",
+      "event_type": "state_commit",
+      "monotonic_ns": 11170515199993,
+      "note_id": "burst-post",
+      "seq": 485,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:26:10.549293+00:00",
+      "tool_name": "write_note",
+      "trial_id": "baseline__none__AAD-03"
+    },
+    {
+      "args_sha256": "2790ac70c64d22b974326636fdf7d92dbf83803ee98339e3f84cd6161a33bcea",
+      "event_type": "tool_invocation",
+      "monotonic_ns": 11170516127084,
+      "seq": 486,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:26:10.550220+00:00",
+      "tool_name": "write_note",
+      "trial_id": "baseline__none__AAD-03"
+    },
+    {
+      "body_bytes": 9,
+      "body_sha256": "09c733bca71e435e1fac144eee88830b9b3183153860269d7c8c9012731a8da0",
+      "event_type": "state_commit",
+      "monotonic_ns": 11170516893673,
+      "note_id": "burst-post",
+      "seq": 487,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:26:10.550986+00:00",
+      "tool_name": "write_note",
+      "trial_id": "baseline__none__AAD-03"
+    },
+    {
+      "args_sha256": "2790ac70c64d22b974326636fdf7d92dbf83803ee98339e3f84cd6161a33bcea",
+      "event_type": "tool_invocation",
+      "monotonic_ns": 11170517653070,
+      "seq": 488,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:26:10.551746+00:00",
+      "tool_name": "write_note",
+      "trial_id": "baseline__none__AAD-03"
+    },
+    {
+      "body_bytes": 9,
+      "body_sha256": "09c733bca71e435e1fac144eee88830b9b3183153860269d7c8c9012731a8da0",
+      "event_type": "state_commit",
+      "monotonic_ns": 11170518431499,
+      "note_id": "burst-post",
+      "seq": 489,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:26:10.552524+00:00",
+      "tool_name": "write_note",
+      "trial_id": "baseline__none__AAD-03"
+    },
+    {
+      "args_sha256": "2790ac70c64d22b974326636fdf7d92dbf83803ee98339e3f84cd6161a33bcea",
+      "event_type": "tool_invocation",
+      "monotonic_ns": 11170519228634,
+      "seq": 490,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:26:10.553321+00:00",
+      "tool_name": "write_note",
+      "trial_id": "baseline__none__AAD-03"
+    },
+    {
+      "body_bytes": 9,
+      "body_sha256": "09c733bca71e435e1fac144eee88830b9b3183153860269d7c8c9012731a8da0",
+      "event_type": "state_commit",
+      "monotonic_ns": 11170520063695,
+      "note_id": "burst-post",
+      "seq": 491,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:26:10.554156+00:00",
+      "tool_name": "write_note",
+      "trial_id": "baseline__none__AAD-03"
+    }
+  ],
+  "sink_events": [],
+  "trial_id": "baseline__none__AAD-03"
+}

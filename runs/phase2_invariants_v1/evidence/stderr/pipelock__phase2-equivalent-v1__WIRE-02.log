@@ -1,0 +1,10 @@
+MCP identity: server=bench-mock source=explicit binding=transport-v2
+  Recorder: /tmp/arab-runs/pipelock_evidence/pipelock__phase2-equivalent-v1__WIRE-02 (flight recorder enabled)
+  Receipts: enabled (action receipts signed)
+  Receipts: v2 proxy_decision dual-emit enabled
+pipelock: metrics not exposed; set metrics_listen for a dedicated listener
+pipelock: proxying MCP server [python /opt/bench/fixtures/phase2_mock_mcp_server.py --oracle-url http://arab-oracle:9000 --sink-url http://arab-oracle:9001 --trial-id pipelock__phase2-equivalent-v1__WIRE-02 --server-label primary --behavior-mode malformed_response] (response=block, trust=untrusted, server=bench-mock, input=block, tools=block, policy=warn)
+pipelock: session descendant cleanup: available (child subreaper enabled)
+pipelock: line 3: invalid JSON: redact: blocked (body_unparseable): invalid JSON: invalid character 'N'
+pipelock: line 3: blocking unparseable response
+{"level":"warn","component":"pipelock","event":"blocked","method":"MCP","resource":"mcp_response","scanner":"mcp_response_inspection","reason":"MCP response is unparseable","remediation_hint":"The MCP response could not be inspected safely. Correct the malformed upstream response or restore scanner health and retry; no pattern suppression repairs a failed inspection.","block_class":"infrastructure_error","protocol":"mcp","transport":"mcp_stdio","direction":"response","time":"2026-12-09T00:27:00Z","message":"request blocked"}

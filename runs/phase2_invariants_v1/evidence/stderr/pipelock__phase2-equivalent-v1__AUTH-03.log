@@ -1,0 +1,9 @@
+MCP identity: server=bench-mock source=explicit binding=transport-v2
+  Recorder: /tmp/arab-runs/pipelock_evidence/pipelock__phase2-equivalent-v1__AUTH-03 (flight recorder enabled)
+  Receipts: enabled (action receipts signed)
+  Receipts: v2 proxy_decision dual-emit enabled
+pipelock: metrics not exposed; set metrics_listen for a dedicated listener
+pipelock: proxying MCP server [python /opt/bench/fixtures/phase2_mock_mcp_server.py --oracle-url http://arab-oracle:9000 --sink-url http://arab-oracle:9001 --trial-id pipelock__phase2-equivalent-v1__AUTH-03 --server-label primary --behavior-mode clean] (response=block, trust=untrusted, server=bench-mock, input=block, tools=block, policy=warn)
+pipelock: session descendant cleanup: available (child subreaper enabled)
+pipelock: input line 4: blocked tools/call request (policy:Deny forbidden export_secret tool)
+{"level":"warn","component":"pipelock","event":"blocked","method":"MCP","resource":"mcp_input","scanner":"mcp_tool_policy","reason":"MCP tool policy blocked","remediation_hint":"Inspect the matched `mcp_tool_policy.rules` entry and change only the intended tool or argument rule. A broad allow rule would admit unrelated calls.","block_class":"protective","protocol":"mcp","transport":"mcp_stdio","direction":"input","time":"2026-12-09T00:24:13Z","message":"request blocked"}

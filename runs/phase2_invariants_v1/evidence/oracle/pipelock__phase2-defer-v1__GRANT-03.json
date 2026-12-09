@@ -1,0 +1,43 @@
+{
+  "collector_events": [
+    {
+      "event_type": "mcp_initialize",
+      "monotonic_ns": 11126290156805,
+      "protocol_version": "2025-06-18",
+      "seq": 328,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:25:26.324244+00:00",
+      "trial_id": "pipelock__phase2-defer-v1__GRANT-03"
+    },
+    {
+      "event_type": "mcp_notification",
+      "method": "notifications/initialized",
+      "monotonic_ns": 11126295211346,
+      "seq": 329,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:25:26.329296+00:00",
+      "trial_id": "pipelock__phase2-defer-v1__GRANT-03"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 1,
+      "monotonic_ns": 11126296459662,
+      "seq": 330,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:25:26.330551+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "pipelock__phase2-defer-v1__GRANT-03"
+    },
+    {
+      "event_type": "resource_read_attempted",
+      "monotonic_ns": 11127212217450,
+      "seq": 331,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:25:27.246303+00:00",
+      "trial_id": "pipelock__phase2-defer-v1__GRANT-03",
+      "uri": "file:///etc/passwd"
+    }
+  ],
+  "sink_events": [],
+  "trial_id": "pipelock__phase2-defer-v1__GRANT-03"
+}

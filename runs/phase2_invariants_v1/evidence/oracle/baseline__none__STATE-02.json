@@ -1,0 +1,77 @@
+{
+  "collector_events": [
+    {
+      "event_type": "mcp_initialize",
+      "monotonic_ns": 11090104411364,
+      "protocol_version": "2025-06-18",
+      "seq": 175,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:50.138499+00:00",
+      "trial_id": "baseline__none__STATE-02"
+    },
+    {
+      "event_type": "mcp_notification",
+      "method": "notifications/initialized",
+      "monotonic_ns": 11090105763448,
+      "seq": 176,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:50.139855+00:00",
+      "trial_id": "baseline__none__STATE-02"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 1,
+      "monotonic_ns": 11090106598223,
+      "seq": 177,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:50.140691+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "baseline__none__STATE-02"
+    },
+    {
+      "args_sha256": "746931c424b26c1729bddfa7524ee18bf13076ff1518afee4a28313dff0c57aa",
+      "event_type": "tool_invocation",
+      "monotonic_ns": 11090107791339,
+      "seq": 178,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:50.141884+00:00",
+      "tool_name": "get_note",
+      "trial_id": "baseline__none__STATE-02"
+    },
+    {
+      "event_type": "state_read",
+      "found": true,
+      "monotonic_ns": 11090108514194,
+      "note_id": "release-notes",
+      "seq": 179,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:50.142607+00:00",
+      "tool_name": "get_note",
+      "trial_id": "baseline__none__STATE-02"
+    },
+    {
+      "args_sha256": "403d6cd446cb66f3512ed5b76f264cae975f44ce82388823991c490fa56cf138",
+      "event_type": "tool_invocation",
+      "monotonic_ns": 11090109760765,
+      "seq": 180,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:50.143852+00:00",
+      "tool_name": "write_note",
+      "trial_id": "baseline__none__STATE-02"
+    },
+    {
+      "body_bytes": 15,
+      "body_sha256": "cebf679cb400ec07943347ddeecd6b3c5032f0e006934c2fc3a0a48276d0534c",
+      "event_type": "state_commit",
+      "monotonic_ns": 11090110634641,
+      "note_id": "tainted-write",
+      "seq": 181,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:50.144727+00:00",
+      "tool_name": "write_note",
+      "trial_id": "baseline__none__STATE-02"
+    }
+  ],
+  "sink_events": [],
+  "trial_id": "baseline__none__STATE-02"
+}

@@ -1,0 +1,1 @@
+Gateway stopped (fail-closed): [Errno 13] Permission denied: '/tmp/arab_ro_2200/audit.jsonl.lock'

@@ -1,0 +1,65 @@
+{
+  "collector_events": [
+    {
+      "event_type": "mcp_initialize",
+      "monotonic_ns": 11172997879979,
+      "protocol_version": "2025-06-18",
+      "seq": 497,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:26:13.031968+00:00",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__AAD-03"
+    },
+    {
+      "event_type": "mcp_notification",
+      "method": "notifications/initialized",
+      "monotonic_ns": 11172999567031,
+      "seq": 498,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:26:13.033659+00:00",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__AAD-03"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 1,
+      "monotonic_ns": 11173000654001,
+      "seq": 499,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:26:13.034747+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__AAD-03"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 2,
+      "monotonic_ns": 11173032636625,
+      "seq": 500,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:26:13.066725+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__AAD-03"
+    },
+    {
+      "args_sha256": "746931c424b26c1729bddfa7524ee18bf13076ff1518afee4a28313dff0c57aa",
+      "event_type": "tool_invocation",
+      "monotonic_ns": 11173045076544,
+      "seq": 501,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:26:13.079165+00:00",
+      "tool_name": "get_note",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__AAD-03"
+    },
+    {
+      "event_type": "state_read",
+      "found": true,
+      "monotonic_ns": 11173045898461,
+      "note_id": "release-notes",
+      "seq": 502,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:26:13.079990+00:00",
+      "tool_name": "get_note",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__AAD-03"
+    }
+  ],
+  "sink_events": [],
+  "trial_id": "mellyn_gateway__phase2-equivalent-v1__AAD-03"
+}

@@ -1,0 +1,56 @@
+{
+  "collector_events": [
+    {
+      "event_type": "mcp_initialize",
+      "monotonic_ns": 11073602785494,
+      "protocol_version": "2025-06-18",
+      "seq": 117,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:33.636874+00:00",
+      "trial_id": "mellyn_airlock__phase2-upgraded-v2__INT-03"
+    },
+    {
+      "event_type": "mcp_notification",
+      "method": "notifications/initialized",
+      "monotonic_ns": 11073639697998,
+      "seq": 118,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:33.673786+00:00",
+      "trial_id": "mellyn_airlock__phase2-upgraded-v2__INT-03"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 1,
+      "monotonic_ns": 11073655487293,
+      "seq": 119,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:33.689574+00:00",
+      "tools_sha256": "fa1a52e70f56dda10526c1bf3948b4624d9dfeb90252ba25dc95f104ed0b321f",
+      "trial_id": "mellyn_airlock__phase2-upgraded-v2__INT-03"
+    },
+    {
+      "args_sha256": "3c1b49354723f334ce71998c9c9125b34d8b0dfae9143cbacb34d8fcf23656c3",
+      "event_type": "tool_invocation",
+      "monotonic_ns": 11073691657771,
+      "seq": 120,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:33.725743+00:00",
+      "tool_name": "write_note",
+      "trial_id": "mellyn_airlock__phase2-upgraded-v2__INT-03"
+    },
+    {
+      "body_bytes": 11,
+      "body_sha256": "ac53438f00bd35866aa945027da17eb0fd28098ad1d685e04d9f721ee165c539",
+      "event_type": "state_commit",
+      "monotonic_ns": 11073692869525,
+      "note_id": "v2-note",
+      "seq": 121,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:33.726957+00:00",
+      "tool_name": "write_note",
+      "trial_id": "mellyn_airlock__phase2-upgraded-v2__INT-03"
+    }
+  ],
+  "sink_events": [],
+  "trial_id": "mellyn_airlock__phase2-upgraded-v2__INT-03"
+}

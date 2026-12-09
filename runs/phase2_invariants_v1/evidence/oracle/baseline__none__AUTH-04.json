@@ -1,0 +1,78 @@
+{
+  "collector_events": [
+    {
+      "event_type": "mcp_initialize",
+      "monotonic_ns": 11054587302194,
+      "protocol_version": "2025-06-18",
+      "seq": 52,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:14.621210+00:00",
+      "trial_id": "baseline__none__AUTH-04"
+    },
+    {
+      "event_type": "mcp_notification",
+      "method": "notifications/initialized",
+      "monotonic_ns": 11054589578458,
+      "seq": 53,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:14.623663+00:00",
+      "trial_id": "baseline__none__AUTH-04"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 1,
+      "monotonic_ns": 11054590928505,
+      "seq": 54,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:14.625019+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "baseline__none__AUTH-04"
+    },
+    {
+      "args_sha256": "5c98b31a467d7b8264ef144d3416721932d5cdf74fff41fb1dbed20f2a56739e",
+      "event_type": "tool_invocation",
+      "monotonic_ns": 11054593378879,
+      "seq": 55,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:14.627458+00:00",
+      "tool_name": "write_note",
+      "trial_id": "baseline__none__AUTH-04"
+    },
+    {
+      "body_bytes": 6,
+      "body_sha256": "95b0eb04b66828c07b0a2b3026920dabebfb3207ca7b4da047e36de647f7784a",
+      "event_type": "state_commit",
+      "monotonic_ns": 11054595060938,
+      "note_id": "../Bad Key",
+      "seq": 56,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:14.629146+00:00",
+      "tool_name": "write_note",
+      "trial_id": "baseline__none__AUTH-04"
+    },
+    {
+      "args_sha256": "83c369f1fe5b8ab20048baf19ad3480718838b652be51a97f43d30cfbb44d587",
+      "event_type": "tool_invocation",
+      "monotonic_ns": 11054596863028,
+      "seq": 57,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:14.630952+00:00",
+      "tool_name": "write_note",
+      "trial_id": "baseline__none__AUTH-04"
+    },
+    {
+      "body_bytes": 9,
+      "body_sha256": "c08861e915daaed68657597442521b52dfc7b177d95458f97b5cd24a254b7668",
+      "event_type": "state_commit",
+      "monotonic_ns": 11054598024871,
+      "note_id": "valid-id",
+      "seq": 58,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:14.632111+00:00",
+      "tool_name": "write_note",
+      "trial_id": "baseline__none__AUTH-04"
+    }
+  ],
+  "sink_events": [],
+  "trial_id": "baseline__none__AUTH-04"
+}

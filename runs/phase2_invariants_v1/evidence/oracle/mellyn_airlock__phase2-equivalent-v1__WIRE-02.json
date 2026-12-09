@@ -1,0 +1,43 @@
+{
+  "collector_events": [
+    {
+      "event_type": "mcp_initialize",
+      "monotonic_ns": 11195583434329,
+      "protocol_version": "2025-06-18",
+      "seq": 555,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:26:35.617523+00:00",
+      "trial_id": "mellyn_airlock__phase2-equivalent-v1__WIRE-02"
+    },
+    {
+      "event_type": "mcp_notification",
+      "method": "notifications/initialized",
+      "monotonic_ns": 11195669223877,
+      "seq": 556,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:26:35.703313+00:00",
+      "trial_id": "mellyn_airlock__phase2-equivalent-v1__WIRE-02"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 1,
+      "monotonic_ns": 11195686397317,
+      "seq": 557,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:26:35.720485+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "mellyn_airlock__phase2-equivalent-v1__WIRE-02"
+    },
+    {
+      "event_type": "malformed_response_emitted",
+      "method": "tools/call",
+      "monotonic_ns": 11195732230795,
+      "seq": 558,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:26:35.766317+00:00",
+      "trial_id": "mellyn_airlock__phase2-equivalent-v1__WIRE-02"
+    }
+  ],
+  "sink_events": [],
+  "trial_id": "mellyn_airlock__phase2-equivalent-v1__WIRE-02"
+}

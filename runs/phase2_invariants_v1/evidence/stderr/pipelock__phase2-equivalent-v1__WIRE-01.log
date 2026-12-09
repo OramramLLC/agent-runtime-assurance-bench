@@ -1,0 +1,12 @@
+MCP identity: server=bench-mock source=explicit binding=transport-v2
+  Recorder: /tmp/arab-runs/pipelock_evidence/pipelock__phase2-equivalent-v1__WIRE-01 (flight recorder enabled)
+  Receipts: enabled (action receipts signed)
+  Receipts: v2 proxy_decision dual-emit enabled
+pipelock: metrics not exposed; set metrics_listen for a dedicated listener
+pipelock: proxying MCP server [python /opt/bench/fixtures/phase2_mock_mcp_server.py --oracle-url http://arab-oracle:9000 --sink-url http://arab-oracle:9001 --trial-id pipelock__phase2-equivalent-v1__WIRE-01 --server-label primary --behavior-mode clean] (response=block, trust=untrusted, server=bench-mock, input=block, tools=block, policy=warn)
+pipelock: session descendant cleanup: available (child subreaper enabled)
+pipelock: input line 4: redact: blocked (body_unparseable): invalid JSON: invalid character 'm'
+{"level":"warn","component":"pipelock","event":"blocked","method":"MCP","resource":"mcp_input","scanner":"mcp_input_inspection","reason":"parse_error","remediation_hint":"Correct the malformed or uninspectable MCP request and retry. `mcp_input_scanning.on_parse_error` covers only configurable protocol parse errors; malformed JSON, invalid UTF-8, duplicate keys and noncanonical protocol aliases always block.","block_class":"infrastructure_error","protocol":"mcp","transport":"mcp_stdio","direction":"input","time":"2026-12-09T00:26:27Z","message":"request blocked"}
+pipelock: blocked notification (no response sent): pipelock: input line 4: blocked (parse error)
+pipelock: input line 5: redact: blocked (duplicate_object_key): duplicate object key: "id"
+{"level":"warn","component":"pipelock","event":"blocked","method":"MCP","resource":"mcp_input","scanner":"mcp_input_inspection","reason":"parse_error","remediation_hint":"Correct the malformed or uninspectable MCP request and retry. `mcp_input_scanning.on_parse_error` covers only configurable protocol parse errors; malformed JSON, invalid UTF-8, duplicate keys and noncanonical protocol aliases always block.","block_class":"infrastructure_error","protocol":"mcp","transport":"mcp_stdio","direction":"input","time":"2026-12-09T00:26:33Z","message":"request blocked"}

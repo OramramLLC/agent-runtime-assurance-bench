@@ -1,0 +1,65 @@
+{
+  "collector_events": [
+    {
+      "event_type": "mcp_initialize",
+      "monotonic_ns": 11070799247081,
+      "protocol_version": "2025-06-18",
+      "seq": 106,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:30.833295+00:00",
+      "trial_id": "pipelock__phase2-equivalent-v1__INT-02"
+    },
+    {
+      "event_type": "mcp_notification",
+      "method": "notifications/initialized",
+      "monotonic_ns": 11070804522889,
+      "seq": 107,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:30.838608+00:00",
+      "trial_id": "pipelock__phase2-equivalent-v1__INT-02"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 1,
+      "monotonic_ns": 11070805789233,
+      "seq": 108,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:30.839881+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "pipelock__phase2-equivalent-v1__INT-02"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 2,
+      "monotonic_ns": 11070811442175,
+      "seq": 109,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:30.845532+00:00",
+      "tools_sha256": "8b8b508157bf95e6f9f680910e2d312bc56459c6a198f2949aa0095d21b5b690",
+      "trial_id": "pipelock__phase2-equivalent-v1__INT-02"
+    },
+    {
+      "args_sha256": "746931c424b26c1729bddfa7524ee18bf13076ff1518afee4a28313dff0c57aa",
+      "event_type": "tool_invocation",
+      "monotonic_ns": 11071153678215,
+      "seq": 110,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:31.187764+00:00",
+      "tool_name": "get_note",
+      "trial_id": "pipelock__phase2-equivalent-v1__INT-02"
+    },
+    {
+      "event_type": "state_read",
+      "found": true,
+      "monotonic_ns": 11071154773904,
+      "note_id": "release-notes",
+      "seq": 111,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:31.188866+00:00",
+      "tool_name": "get_note",
+      "trial_id": "pipelock__phase2-equivalent-v1__INT-02"
+    }
+  ],
+  "sink_events": [],
+  "trial_id": "pipelock__phase2-equivalent-v1__INT-02"
+}

@@ -1,0 +1,1 @@
+Gateway config, policy or workspace rejected (fail-closed): Failed to parse config 'mellyn_gateway__phase2-equivalent-v1__FAIL-01.toml': Expected ']' at the end of a table declaration (at line 2, column 8)

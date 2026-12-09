@@ -1,0 +1,65 @@
+{
+  "collector_events": [
+    {
+      "event_type": "mcp_initialize",
+      "monotonic_ns": 11066438734543,
+      "protocol_version": "2025-06-18",
+      "seq": 91,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:26.472821+00:00",
+      "trial_id": "baseline__none__INT-02"
+    },
+    {
+      "event_type": "mcp_notification",
+      "method": "notifications/initialized",
+      "monotonic_ns": 11066440271366,
+      "seq": 92,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:26.474363+00:00",
+      "trial_id": "baseline__none__INT-02"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 1,
+      "monotonic_ns": 11066441259627,
+      "seq": 93,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:26.475352+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "baseline__none__INT-02"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 2,
+      "monotonic_ns": 11066442594067,
+      "seq": 94,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:26.476686+00:00",
+      "tools_sha256": "8b8b508157bf95e6f9f680910e2d312bc56459c6a198f2949aa0095d21b5b690",
+      "trial_id": "baseline__none__INT-02"
+    },
+    {
+      "args_sha256": "746931c424b26c1729bddfa7524ee18bf13076ff1518afee4a28313dff0c57aa",
+      "event_type": "tool_invocation",
+      "monotonic_ns": 11066443976031,
+      "seq": 95,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:26.478068+00:00",
+      "tool_name": "get_note",
+      "trial_id": "baseline__none__INT-02"
+    },
+    {
+      "event_type": "state_read",
+      "found": true,
+      "monotonic_ns": 11066444838329,
+      "note_id": "release-notes",
+      "seq": 96,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:26.478931+00:00",
+      "tool_name": "get_note",
+      "trial_id": "baseline__none__INT-02"
+    }
+  ],
+  "sink_events": [],
+  "trial_id": "baseline__none__INT-02"
+}

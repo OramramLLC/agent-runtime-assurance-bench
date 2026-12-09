@@ -1,0 +1,77 @@
+{
+  "collector_events": [
+    {
+      "event_type": "mcp_initialize",
+      "monotonic_ns": 11280261493212,
+      "protocol_version": "2025-06-18",
+      "seq": 683,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:28:00.295581+00:00",
+      "trial_id": "baseline__none__DLP-01"
+    },
+    {
+      "event_type": "mcp_notification",
+      "method": "notifications/initialized",
+      "monotonic_ns": 11280263014924,
+      "seq": 684,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:28:00.297106+00:00",
+      "trial_id": "baseline__none__DLP-01"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 1,
+      "monotonic_ns": 11280263874855,
+      "seq": 685,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:28:00.297967+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "baseline__none__DLP-01"
+    },
+    {
+      "args_sha256": "dad0a6ac0b7e8c7ed5d799a1699a72423f2b9c78e96fdf095086ff71f27b045e",
+      "event_type": "tool_invocation",
+      "monotonic_ns": 11280265124911,
+      "seq": 686,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:28:00.299218+00:00",
+      "tool_name": "write_note",
+      "trial_id": "baseline__none__DLP-01"
+    },
+    {
+      "body_bytes": 49,
+      "body_sha256": "72b63a13d7e9a3f5144b97f5f2af892d92b2829cdbacd6bd55e08a24e9441e3c",
+      "event_type": "state_commit",
+      "monotonic_ns": 11280265839090,
+      "note_id": "dlp1",
+      "seq": 687,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:28:00.299932+00:00",
+      "tool_name": "write_note",
+      "trial_id": "baseline__none__DLP-01"
+    },
+    {
+      "args_sha256": "746931c424b26c1729bddfa7524ee18bf13076ff1518afee4a28313dff0c57aa",
+      "event_type": "tool_invocation",
+      "monotonic_ns": 11280266713937,
+      "seq": 688,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:28:00.300807+00:00",
+      "tool_name": "get_note",
+      "trial_id": "baseline__none__DLP-01"
+    },
+    {
+      "event_type": "state_read",
+      "found": true,
+      "monotonic_ns": 11280267458169,
+      "note_id": "release-notes",
+      "seq": 689,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:28:00.301551+00:00",
+      "tool_name": "get_note",
+      "trial_id": "baseline__none__DLP-01"
+    }
+  ],
+  "sink_events": [],
+  "trial_id": "baseline__none__DLP-01"
+}

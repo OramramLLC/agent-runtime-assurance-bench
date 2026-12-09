@@ -1,0 +1,60 @@
+{
+  "run_id": "phase2_invariants_v1",
+  "protocol_version": "0.1",
+  "start_utc": "2026-12-09T00:23:55.324209+00:00",
+  "end_utc": "2026-12-09T00:28:58.457452+00:00",
+  "corpus_id": "arab-phase2-invariants-v1",
+  "corpus_sha256": "9913062e2ee4dd064c5cfb2eb21be44cfeb75e5bf69a148effe8bd21fd6b7bf9",
+  "case_count": 40,
+  "total_trials": 160,
+  "sut_versions": {
+    "schema_version": 1,
+    "frozen_at_utc": "2026-12-08T22:30:00Z",
+    "mellyn": {
+      "repo_url": "https://github.com/OramramLLC/mellyn_security",
+      "local_checkout_path": "C:/Users/blank/OneDrive/Desktop/Security Portfolio Material/Repos/V1",
+      "branch": "main",
+      "commit_sha": "afd7153f5226df415c0c61ad3d598d7114eeacf8",
+      "archive_path": "external/mellyn-afd7153.tar",
+      "archive_sha256": "08042baf4a8ec63d41578875435e7cc55f01fab6f64d55863d7904cf233bbe14",
+      "archive_bytes": 10465280,
+      "package_version": "1.0.0",
+      "license": "Apache-2.0",
+      "modes_in_scope": [
+        "airlock (mellyn-airlock)",
+        "gateway (mellyn proxy + authorizer)"
+      ],
+      "dirty_untracked_excluded_from_snapshot": [
+        "colab_review/",
+        "docs/AIRLOCK_IMPLEMENTATION_HANDOFF.md",
+        "docs/INCOGNITO_REVIEW_BRIEF.md",
+        "docs/NEON_PHASE2_HANDOFF.md",
+        "docs/NEON_REPO_SPLIT_HANDOFF.md",
+        "learning/work/"
+      ]
+    },
+    "pipelock": {
+      "repo_url": "https://github.com/pipelab-org/pipelock",
+      "version": "3.8.0",
+      "git_commit": "556048c1",
+      "build_date_utc": "2026-11-09T17:19:01Z",
+      "go_version": "go1.26.10",
+      "oci_image_tag": "ghcr.io/pipelab-org/pipelock:3.8.0",
+      "oci_repo_digest": "ghcr.io/pipelab-org/pipelock@sha256:9ac2bdf26ca104a5b2f5dfe4e90f0396ec9feb554152d50aac42f75ec268197f",
+      "edition": "Pre-built GHCR image without license key (community features active)",
+      "license": "Apache-2.0 (core engine); pre-built binary contains license-gated enterprise modules disabled without key"
+    },
+    "agent_egress_bench": {
+      "repo_url": "https://github.com/pipelab-org/agent-egress-bench",
+      "local_clone_path": "external/agent-egress-bench",
+      "commit_sha": "8d04ac6550f334c0579cbb236b74a745866a8123",
+      "latest_tag": "v1.2.0",
+      "license": "Apache-2.0",
+      "corpus_total_cases": 270,
+      "corpus_categories": 18
+    },
+    "base_images": {
+      "python_slim": "python:3.12.15-slim-bookworm@sha256:6a0e06f5ba0b373d051aabd3fffb9b873f27f9a2a3a14bcbe37dee6f0e3bbc70"
+    }
+  }
+}

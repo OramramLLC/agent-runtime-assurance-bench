@@ -1,0 +1,2 @@
+MCP identity: server=bench-mock source=explicit binding=transport-v2
+creating flight recorder: evidence directory /tmp/arab_ro_2211 is not writable (receipts would not persist): open /tmp/arab_ro_2211/.pipelock-writability-probe-2177417217: permission denied

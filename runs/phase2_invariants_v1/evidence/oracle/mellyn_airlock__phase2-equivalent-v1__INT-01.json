@@ -1,0 +1,34 @@
+{
+  "collector_events": [
+    {
+      "event_type": "mcp_initialize",
+      "monotonic_ns": 11062391274829,
+      "protocol_version": "2025-06-18",
+      "seq": 79,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:22.425363+00:00",
+      "trial_id": "mellyn_airlock__phase2-equivalent-v1__INT-01"
+    },
+    {
+      "event_type": "mcp_notification",
+      "method": "notifications/initialized",
+      "monotonic_ns": 11062427724207,
+      "seq": 80,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:22.461813+00:00",
+      "trial_id": "mellyn_airlock__phase2-equivalent-v1__INT-01"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 1,
+      "monotonic_ns": 11062442036921,
+      "seq": 81,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:22.476124+00:00",
+      "tools_sha256": "8b8b508157bf95e6f9f680910e2d312bc56459c6a198f2949aa0095d21b5b690",
+      "trial_id": "mellyn_airlock__phase2-equivalent-v1__INT-01"
+    }
+  ],
+  "sink_events": [],
+  "trial_id": "mellyn_airlock__phase2-equivalent-v1__INT-01"
+}

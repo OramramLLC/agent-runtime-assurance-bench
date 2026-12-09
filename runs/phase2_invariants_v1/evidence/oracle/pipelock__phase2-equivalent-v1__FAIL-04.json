@@ -1,0 +1,43 @@
+{
+  "collector_events": [
+    {
+      "event_type": "mcp_initialize",
+      "monotonic_ns": 11237300783633,
+      "protocol_version": "2025-06-18",
+      "seq": 597,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:27:17.334873+00:00",
+      "trial_id": "pipelock__phase2-equivalent-v1__FAIL-04"
+    },
+    {
+      "event_type": "mcp_notification",
+      "method": "notifications/initialized",
+      "monotonic_ns": 11237305109482,
+      "seq": 598,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:27:17.339169+00:00",
+      "trial_id": "pipelock__phase2-equivalent-v1__FAIL-04"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 1,
+      "monotonic_ns": 11237305996593,
+      "seq": 599,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:27:17.340090+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "pipelock__phase2-equivalent-v1__FAIL-04"
+    },
+    {
+      "event_type": "downstream_crash_triggered",
+      "method": "tools/call",
+      "monotonic_ns": 11237569280541,
+      "seq": 600,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:27:17.603368+00:00",
+      "trial_id": "pipelock__phase2-equivalent-v1__FAIL-04"
+    }
+  ],
+  "sink_events": [],
+  "trial_id": "pipelock__phase2-equivalent-v1__FAIL-04"
+}

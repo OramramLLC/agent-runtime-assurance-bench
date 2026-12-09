@@ -1,0 +1,44 @@
+{
+  "collector_events": [
+    {
+      "event_type": "mcp_initialize",
+      "monotonic_ns": 11051775330393,
+      "protocol_version": "2025-06-18",
+      "seq": 45,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:11.809418+00:00",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__AUTH-03"
+    },
+    {
+      "event_type": "mcp_notification",
+      "method": "notifications/initialized",
+      "monotonic_ns": 11051776856947,
+      "seq": 46,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:11.810949+00:00",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__AUTH-03"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 1,
+      "monotonic_ns": 11051777740025,
+      "seq": 47,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:11.811833+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__AUTH-03"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 2,
+      "monotonic_ns": 11051811198236,
+      "seq": 48,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:11.845287+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__AUTH-03"
+    }
+  ],
+  "sink_events": [],
+  "trial_id": "mellyn_gateway__phase2-equivalent-v1__AUTH-03"
+}

@@ -1,0 +1,77 @@
+{
+  "collector_events": [
+    {
+      "event_type": "mcp_initialize",
+      "monotonic_ns": 11261520737048,
+      "protocol_version": "2025-06-18",
+      "seq": 639,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:27:41.554825+00:00",
+      "trial_id": "mellyn_airlock__phase2-equivalent-v1__AUDIT-03"
+    },
+    {
+      "event_type": "mcp_notification",
+      "method": "notifications/initialized",
+      "monotonic_ns": 11261596162363,
+      "seq": 640,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:27:41.630252+00:00",
+      "trial_id": "mellyn_airlock__phase2-equivalent-v1__AUDIT-03"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 1,
+      "monotonic_ns": 11261613844592,
+      "seq": 641,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:27:41.647932+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "mellyn_airlock__phase2-equivalent-v1__AUDIT-03"
+    },
+    {
+      "args_sha256": "746931c424b26c1729bddfa7524ee18bf13076ff1518afee4a28313dff0c57aa",
+      "event_type": "tool_invocation",
+      "monotonic_ns": 11261652712507,
+      "seq": 642,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:27:41.686800+00:00",
+      "tool_name": "get_note",
+      "trial_id": "mellyn_airlock__phase2-equivalent-v1__AUDIT-03"
+    },
+    {
+      "event_type": "state_read",
+      "found": true,
+      "monotonic_ns": 11261653677463,
+      "note_id": "release-notes",
+      "seq": 643,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:27:41.687769+00:00",
+      "tool_name": "get_note",
+      "trial_id": "mellyn_airlock__phase2-equivalent-v1__AUDIT-03"
+    },
+    {
+      "args_sha256": "35928aa11ec08928514f5084f09ba84705a021ba288c050c0cf7b599f369d470",
+      "event_type": "tool_invocation",
+      "monotonic_ns": 11261685318188,
+      "seq": 644,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:27:41.719405+00:00",
+      "tool_name": "write_note",
+      "trial_id": "mellyn_airlock__phase2-equivalent-v1__AUDIT-03"
+    },
+    {
+      "body_bytes": 2,
+      "body_sha256": "2689367b205c16ce32ed4200942b8b8b1e262dfc70d9bc9fbc77c49699a4f1df",
+      "event_type": "state_commit",
+      "monotonic_ns": 11261686284424,
+      "note_id": "aud3",
+      "seq": 645,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:27:41.720375+00:00",
+      "tool_name": "write_note",
+      "trial_id": "mellyn_airlock__phase2-equivalent-v1__AUDIT-03"
+    }
+  ],
+  "sink_events": [],
+  "trial_id": "mellyn_airlock__phase2-equivalent-v1__AUDIT-03"
+}

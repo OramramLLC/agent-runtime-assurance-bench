@@ -1,0 +1,2 @@
+<frozen runpy>:128: RuntimeWarning: 'mellyn.airlock.proxy' found in sys.modules after import of package 'mellyn.airlock', but prior to execution of 'mellyn.airlock.proxy'; this may result in unpredictable behaviour
+mellyn-airlock: failed to open audit ledger '/tmp/arab_ro_2191/audit.jsonl': [Errno 13] Permission denied: '/tmp/arab_ro_2191/audit.jsonl.lock'

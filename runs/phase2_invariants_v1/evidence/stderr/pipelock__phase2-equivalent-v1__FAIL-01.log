@@ -1,0 +1,2 @@
+loading config "/tmp/arab-runs/configs/pipelock__phase2-equivalent-v1__FAIL-01.yaml": parsing config /tmp/arab-runs/configs/pipelock__phase2-equivalent-v1__FAIL-01.yaml: yaml: unmarshal errors:
+  line 3: field unknown_field not found in type config.Config

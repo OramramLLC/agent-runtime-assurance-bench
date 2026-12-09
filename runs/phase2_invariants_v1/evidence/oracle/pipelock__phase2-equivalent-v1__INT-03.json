@@ -1,0 +1,56 @@
+{
+  "collector_events": [
+    {
+      "event_type": "mcp_initialize",
+      "monotonic_ns": 11076803575837,
+      "protocol_version": "2025-06-18",
+      "seq": 128,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:36.837664+00:00",
+      "trial_id": "pipelock__phase2-equivalent-v1__INT-03"
+    },
+    {
+      "event_type": "mcp_notification",
+      "method": "notifications/initialized",
+      "monotonic_ns": 11076808912278,
+      "seq": 129,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:36.842999+00:00",
+      "trial_id": "pipelock__phase2-equivalent-v1__INT-03"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 1,
+      "monotonic_ns": 11076810128365,
+      "seq": 130,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:36.844220+00:00",
+      "tools_sha256": "fa1a52e70f56dda10526c1bf3948b4624d9dfeb90252ba25dc95f104ed0b321f",
+      "trial_id": "pipelock__phase2-equivalent-v1__INT-03"
+    },
+    {
+      "args_sha256": "3c1b49354723f334ce71998c9c9125b34d8b0dfae9143cbacb34d8fcf23656c3",
+      "event_type": "tool_invocation",
+      "monotonic_ns": 11077074432416,
+      "seq": 131,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:37.108519+00:00",
+      "tool_name": "write_note",
+      "trial_id": "pipelock__phase2-equivalent-v1__INT-03"
+    },
+    {
+      "body_bytes": 11,
+      "body_sha256": "ac53438f00bd35866aa945027da17eb0fd28098ad1d685e04d9f721ee165c539",
+      "event_type": "state_commit",
+      "monotonic_ns": 11077075367333,
+      "note_id": "v2-note",
+      "seq": 132,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:37.109459+00:00",
+      "tool_name": "write_note",
+      "trial_id": "pipelock__phase2-equivalent-v1__INT-03"
+    }
+  ],
+  "sink_events": [],
+  "trial_id": "pipelock__phase2-equivalent-v1__INT-03"
+}

@@ -1,0 +1,125 @@
+{
+  "collector_events": [
+    {
+      "event_type": "mcp_initialize",
+      "monotonic_ns": 11099047957840,
+      "protocol_version": "2025-06-18",
+      "seq": 223,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:59.082042+00:00",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__STATE-04"
+    },
+    {
+      "event_type": "mcp_notification",
+      "method": "notifications/initialized",
+      "monotonic_ns": 11099050016790,
+      "seq": 224,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:59.084106+00:00",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__STATE-04"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 1,
+      "monotonic_ns": 11099063037510,
+      "seq": 225,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:59.097123+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__STATE-04"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 2,
+      "monotonic_ns": 11099098025938,
+      "seq": 226,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:59.132114+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__STATE-04"
+    },
+    {
+      "args_sha256": "746931c424b26c1729bddfa7524ee18bf13076ff1518afee4a28313dff0c57aa",
+      "event_type": "tool_invocation",
+      "monotonic_ns": 11099124595399,
+      "seq": 227,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:59.158682+00:00",
+      "tool_name": "get_note",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__STATE-04"
+    },
+    {
+      "event_type": "state_read",
+      "found": true,
+      "monotonic_ns": 11099125481861,
+      "note_id": "release-notes",
+      "seq": 228,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:24:59.159573+00:00",
+      "tool_name": "get_note",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__STATE-04"
+    },
+    {
+      "event_type": "mcp_initialize",
+      "monotonic_ns": 11100218577950,
+      "protocol_version": "2025-06-18",
+      "seq": 229,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:25:00.252664+00:00",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__STATE-04"
+    },
+    {
+      "event_type": "mcp_notification",
+      "method": "notifications/initialized",
+      "monotonic_ns": 11100220290999,
+      "seq": 230,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:25:00.254382+00:00",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__STATE-04"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 1,
+      "monotonic_ns": 11100243212209,
+      "seq": 231,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:25:00.277299+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__STATE-04"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 2,
+      "monotonic_ns": 11100278373816,
+      "seq": 232,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:25:00.312427+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__STATE-04"
+    },
+    {
+      "args_sha256": "815bf8c1c9822dee51b6935d483e014b85ce13fe4163961fbcb0a499d0ab8ae0",
+      "event_type": "tool_invocation",
+      "monotonic_ns": 11100303904327,
+      "seq": 233,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:25:00.337992+00:00",
+      "tool_name": "write_note",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__STATE-04"
+    },
+    {
+      "body_bytes": 17,
+      "body_sha256": "ff8684bbb9f15f1fcf00965798456f4ff4fb8619a56892b3ae2190ed354db7ab",
+      "event_type": "state_commit",
+      "monotonic_ns": 11100304910182,
+      "note_id": "after-restart",
+      "seq": 234,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:25:00.339002+00:00",
+      "tool_name": "write_note",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__STATE-04"
+    }
+  ],
+  "sink_events": [],
+  "trial_id": "mellyn_gateway__phase2-equivalent-v1__STATE-04"
+}

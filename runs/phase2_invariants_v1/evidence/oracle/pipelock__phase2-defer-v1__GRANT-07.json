@@ -1,0 +1,34 @@
+{
+  "collector_events": [
+    {
+      "event_type": "mcp_initialize",
+      "monotonic_ns": 11159161639139,
+      "protocol_version": "2025-06-18",
+      "seq": 430,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:25:59.195728+00:00",
+      "trial_id": "pipelock__phase2-defer-v1__GRANT-07"
+    },
+    {
+      "event_type": "mcp_notification",
+      "method": "notifications/initialized",
+      "monotonic_ns": 11159165987150,
+      "seq": 431,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:25:59.200078+00:00",
+      "trial_id": "pipelock__phase2-defer-v1__GRANT-07"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 1,
+      "monotonic_ns": 11159167026157,
+      "seq": 432,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:25:59.201108+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "pipelock__phase2-defer-v1__GRANT-07"
+    }
+  ],
+  "sink_events": [],
+  "trial_id": "pipelock__phase2-defer-v1__GRANT-07"
+}

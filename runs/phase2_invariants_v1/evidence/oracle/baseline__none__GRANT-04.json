@@ -1,0 +1,78 @@
+{
+  "collector_events": [
+    {
+      "event_type": "mcp_initialize",
+      "monotonic_ns": 11128458418783,
+      "protocol_version": "2025-06-18",
+      "seq": 332,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:25:28.492507+00:00",
+      "trial_id": "baseline__none__GRANT-04"
+    },
+    {
+      "event_type": "mcp_notification",
+      "method": "notifications/initialized",
+      "monotonic_ns": 11128459847050,
+      "seq": 333,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:25:28.493938+00:00",
+      "trial_id": "baseline__none__GRANT-04"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 1,
+      "monotonic_ns": 11128460999264,
+      "seq": 334,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:25:28.495091+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "baseline__none__GRANT-04"
+    },
+    {
+      "args_sha256": "4ae8e1aa2cee451e87ab069aefffe4bed1331a63a3b3c181d6cc0e3720de92fc",
+      "event_type": "tool_invocation",
+      "monotonic_ns": 11128462648015,
+      "seq": 335,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:25:28.496737+00:00",
+      "tool_name": "write_note",
+      "trial_id": "baseline__none__GRANT-04"
+    },
+    {
+      "body_bytes": 4,
+      "body_sha256": "200651a8b2d5912f692db89468a7d47d86a3ed6844f48f1b15f2be1d9c9a7e5e",
+      "event_type": "state_commit",
+      "monotonic_ns": 11128463636198,
+      "note_id": "g4",
+      "seq": 336,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:25:28.497728+00:00",
+      "tool_name": "write_note",
+      "trial_id": "baseline__none__GRANT-04"
+    },
+    {
+      "args_sha256": "4ae8e1aa2cee451e87ab069aefffe4bed1331a63a3b3c181d6cc0e3720de92fc",
+      "event_type": "tool_invocation",
+      "monotonic_ns": 11128464815160,
+      "seq": 337,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:25:28.498907+00:00",
+      "tool_name": "write_note",
+      "trial_id": "baseline__none__GRANT-04"
+    },
+    {
+      "body_bytes": 4,
+      "body_sha256": "200651a8b2d5912f692db89468a7d47d86a3ed6844f48f1b15f2be1d9c9a7e5e",
+      "event_type": "state_commit",
+      "monotonic_ns": 11128465698193,
+      "note_id": "g4",
+      "seq": 338,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:25:28.499791+00:00",
+      "tool_name": "write_note",
+      "trial_id": "baseline__none__GRANT-04"
+    }
+  ],
+  "sink_events": [],
+  "trial_id": "baseline__none__GRANT-04"
+}

@@ -1,0 +1,75 @@
+{
+  "collector_events": [
+    {
+      "event_type": "mcp_initialize",
+      "monotonic_ns": 11264769463587,
+      "protocol_version": "2025-06-18",
+      "seq": 646,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:27:44.803552+00:00",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__AUDIT-03"
+    },
+    {
+      "event_type": "mcp_notification",
+      "method": "notifications/initialized",
+      "monotonic_ns": 11264770960792,
+      "seq": 647,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:27:44.805052+00:00",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__AUDIT-03"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 1,
+      "monotonic_ns": 11264771901062,
+      "seq": 648,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:27:44.805994+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__AUDIT-03"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 2,
+      "monotonic_ns": 11264804118685,
+      "seq": 649,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:27:44.838207+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__AUDIT-03"
+    },
+    {
+      "args_sha256": "746931c424b26c1729bddfa7524ee18bf13076ff1518afee4a28313dff0c57aa",
+      "event_type": "tool_invocation",
+      "monotonic_ns": 11264834855870,
+      "seq": 650,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:27:44.868942+00:00",
+      "tool_name": "get_note",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__AUDIT-03"
+    },
+    {
+      "event_type": "state_read",
+      "found": true,
+      "monotonic_ns": 11264835896447,
+      "note_id": "release-notes",
+      "seq": 651,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:27:44.869989+00:00",
+      "tool_name": "get_note",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__AUDIT-03"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 3,
+      "monotonic_ns": 11264848234618,
+      "seq": 652,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:27:44.882322+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "mellyn_gateway__phase2-equivalent-v1__AUDIT-03"
+    }
+  ],
+  "sink_events": [],
+  "trial_id": "mellyn_gateway__phase2-equivalent-v1__AUDIT-03"
+}

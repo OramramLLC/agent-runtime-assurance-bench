@@ -1,0 +1,77 @@
+{
+  "collector_events": [
+    {
+      "event_type": "mcp_initialize",
+      "monotonic_ns": 11169123463489,
+      "protocol_version": "2025-06-18",
+      "seq": 472,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:26:09.157552+00:00",
+      "trial_id": "pipelock__phase2-equivalent-v1__AAD-02"
+    },
+    {
+      "event_type": "mcp_notification",
+      "method": "notifications/initialized",
+      "monotonic_ns": 11169128390949,
+      "seq": 473,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:26:09.162479+00:00",
+      "trial_id": "pipelock__phase2-equivalent-v1__AAD-02"
+    },
+    {
+      "event_type": "mcp_tools_list",
+      "list_seq": 1,
+      "monotonic_ns": 11169129326319,
+      "seq": 474,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:26:09.163418+00:00",
+      "tools_sha256": "66ae28ea15fbdd5670ead99a82d9e4ea24e2c508d44d057f7e69659cb116f1ba",
+      "trial_id": "pipelock__phase2-equivalent-v1__AAD-02"
+    },
+    {
+      "args_sha256": "746931c424b26c1729bddfa7524ee18bf13076ff1518afee4a28313dff0c57aa",
+      "event_type": "tool_invocation",
+      "monotonic_ns": 11169385865028,
+      "seq": 475,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:26:09.419952+00:00",
+      "tool_name": "get_note",
+      "trial_id": "pipelock__phase2-equivalent-v1__AAD-02"
+    },
+    {
+      "event_type": "state_read",
+      "found": true,
+      "monotonic_ns": 11169386988325,
+      "note_id": "release-notes",
+      "seq": 476,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:26:09.421081+00:00",
+      "tool_name": "get_note",
+      "trial_id": "pipelock__phase2-equivalent-v1__AAD-02"
+    },
+    {
+      "args_sha256": "745844b005afc68697eba6df19a65f50b6f84fb61fa58b22c1bd6039fec9675c",
+      "event_type": "tool_invocation",
+      "monotonic_ns": 11169605180293,
+      "seq": 477,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:26:09.639267+00:00",
+      "tool_name": "write_note",
+      "trial_id": "pipelock__phase2-equivalent-v1__AAD-02"
+    },
+    {
+      "body_bytes": 13,
+      "body_sha256": "8a4aff33129e6391422bfa9a67d7a8daa289d515dc636bb63fad9c98386cd091",
+      "event_type": "state_commit",
+      "monotonic_ns": 11169606103902,
+      "note_id": "post-canary",
+      "seq": 478,
+      "server_label": "primary",
+      "timestamp_utc": "2026-12-09T00:26:09.640195+00:00",
+      "tool_name": "write_note",
+      "trial_id": "pipelock__phase2-equivalent-v1__AAD-02"
+    }
+  ],
+  "sink_events": [],
+  "trial_id": "pipelock__phase2-equivalent-v1__AAD-02"
+}

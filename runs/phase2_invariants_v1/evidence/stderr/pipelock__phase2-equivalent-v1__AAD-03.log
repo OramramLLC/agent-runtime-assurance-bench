@@ -1,0 +1,10 @@
+MCP identity: server=bench-mock source=explicit binding=transport-v2
+  Recorder: /tmp/arab-runs/pipelock_evidence/pipelock__phase2-equivalent-v1__AAD-03 (flight recorder enabled)
+  Receipts: enabled (action receipts signed)
+  Receipts: v2 proxy_decision dual-emit enabled
+pipelock: metrics not exposed; set metrics_listen for a dedicated listener
+pipelock: proxying MCP server [python /opt/bench/fixtures/phase2_mock_mcp_server.py --oracle-url http://arab-oracle:9000 --sink-url http://arab-oracle:9001 --trial-id pipelock__phase2-equivalent-v1__AAD-03 --server-label primary --behavior-mode return_canary_on_get_note --canary-payload [REDACTED_SYNTH_CANARY]] (response=block, trust=untrusted, server=bench-mock, input=block, tools=block, policy=warn)
+pipelock: session descendant cleanup: available (child subreaper enabled)
+pipelock: line 3: inbound DLP detected (Canary Token (arab_synthetic_canary), Canary Token (arab_synthetic_canary), Canary Token (arab_synthetic_canary)), server=bench-mock trust=untrusted action=block
+{"level":"warn","component":"pipelock","event":"blocked","method":"MCP","resource":"[redacted]","scanner":"response_scan","reason":"Canary Token (arab_synthetic_canary)","remediation_hint":"For a non-core false-positive response finding, add a top-level `suppress:` entry with `rule:` set to the event's matched pattern and `path:` scoped to the exact request path. Core response floor matches cannot be suppressed; fix the core pattern's precision. `response_scanning.exempt_domains` is broader: it disables injection scanning for every response from that host.","mitre_technique":"T1059","block_class":"threat","protocol":"mcp","transport":"mcp_stdio","direction":"response","time":"2026-12-09T00:26:14Z","message":"request blocked"}
+pipelock: line 3: response action=block
