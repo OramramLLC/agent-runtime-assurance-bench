@@ -478,17 +478,28 @@ def run_mellyn_api_concurrency_and_restart(job: dict[str, Any]) -> dict[str, Any
     def _start_api() -> subprocess.Popen[str]:
         p = subprocess.Popen(
             [sys.executable, "-m", "uvicorn", "mellyn.api:create_app_from_env", "--factory", "--host", "127.0.0.1", "--port", str(port)],
-            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
         )
         deadline = time.monotonic() + 10.0
         while time.monotonic() < deadline:
+            if p.poll() is not None:
+                break
             try:
-                st, _ = _http_call(f"http://127.0.0.1:{port}/health")
+                st, _ = _http_call(f"http://127.0.0.1:{port}/healthz")
                 if st == 200:
                     return p
             except Exception:
-                time.sleep(0.15)
-        raise RuntimeError(f"mellyn.api failed to start: {p.stderr.read() if p.stderr else ''}")
+                pass
+            time.sleep(0.15)
+        if p.poll() is None:
+            p.terminate()
+            try:
+                p.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                p.kill()
+                p.wait(timeout=2)
+        err_out = p.stderr.read() if p.stderr else ""
+        raise RuntimeError(f"mellyn.api failed to start (rc={p.returncode}): {err_out[:500]}")
 
     t0 = time.monotonic()
     p1 = _start_api()
@@ -498,7 +509,7 @@ def run_mellyn_api_concurrency_and_restart(job: dict[str, Any]) -> dict[str, Any
             f"http://127.0.0.1:{port}/v1/sessions",
             method="POST",
             headers={"X-Mellyn-API-Key": agent_key},
-            body={},
+            body=None,
         )
         sid = body_s["session_id"]
         details["session_id"] = sid
