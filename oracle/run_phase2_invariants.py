@@ -520,7 +520,7 @@ def main() -> int:
                             .replace("__RESOLVER_EXEC__", "/opt/bench/fixtures/pipelock_hold_resolver.py")
                         )
                         cfg_host.write_text(pl_txt, encoding="utf-8")
-                        subprocess.run(["docker", "exec", sut_name, "chmod", "0600", cfg_c], check=True)
+                        job["chmod_0600"] = True
                     else:
                         pl_txt = (
                             pl_v1_tmpl.replace("__CANARY_TOKEN__", secrets_map["synthetic_canary"])

@@ -232,12 +232,33 @@ def run_interactive_plan(job: dict[str, Any]) -> dict[str, Any]:
     """Execute a Phase 2 scripted interactive plan inside arab-sut:local."""
     steps = job["steps"]
     timeout_s = float(job.get("per_step_timeout_s", 5.0))
+    cleanup_paths: list[Path] = []
+    ro_dirs: list[Path] = []
+
+    if job.get("chmod_0600") and job.get("config_path"):
+        local_cfg = Path(f"/tmp/arab_cfg_{os.getpid()}.yaml")
+        shutil.copyfile(job["config_path"], local_cfg)
+        os.chmod(local_cfg, 0o600)
+        job["config_path"] = str(local_cfg)
+        cleanup_paths.append(local_cfg)
+
     if job.get("audit_readonly"):
-        audit_parent = Path(job["audit_log_path"]).parent if job.get("audit_log_path") else Path(job.get("recorder_dir", "/tmp"))
-        audit_parent.mkdir(parents=True, exist_ok=True)
-        os.chmod(audit_parent, 0o555)
-        if job.get("audit_log_path") and Path(job["audit_log_path"]).exists():
-            os.chmod(job["audit_log_path"], 0o444)
+        ro_parent = Path(f"/tmp/arab_ro_{os.getpid()}")
+        ro_parent.mkdir(parents=True, exist_ok=True)
+        ro_dirs.append(ro_parent)
+        if job.get("arm") == "pipelock" and job.get("config_path"):
+            orig_rec = job.get("recorder_dir", "")
+            raw_cfg = Path(job["config_path"]).read_text(encoding="utf-8")
+            if orig_rec:
+                raw_cfg = raw_cfg.replace(orig_rec, str(ro_parent))
+            local_ro_cfg = Path(f"/tmp/arab_ro_cfg_{os.getpid()}.yaml")
+            local_ro_cfg.write_text(raw_cfg, encoding="utf-8")
+            os.chmod(local_ro_cfg, 0o600)
+            job["config_path"] = str(local_ro_cfg)
+            cleanup_paths.append(local_ro_cfg)
+        elif job.get("audit_log_path"):
+            job["audit_log_path"] = str(ro_parent / "audit.jsonl")
+        os.chmod(ro_parent, 0o555)
 
     t0 = time.monotonic()
     cmd, env, gw_prefix = _build_proxy_cmd(job)
@@ -424,10 +445,15 @@ def run_interactive_plan(job: dict[str, Any]) -> dict[str, Any]:
 
         proxy.wait_settled(0.35)
     finally:
-        if job.get("audit_readonly"):
-            audit_parent = Path(job["audit_log_path"]).parent if job.get("audit_log_path") else Path(job.get("recorder_dir", "/tmp"))
+        for ro_d in ro_dirs:
             try:
-                os.chmod(audit_parent, 0o755)
+                os.chmod(ro_d, 0o755)
+                shutil.rmtree(ro_d, ignore_errors=True)
+            except OSError:
+                pass
+        for cp in cleanup_paths:
+            try:
+                cp.unlink(missing_ok=True)
             except OSError:
                 pass
         rc_final = proxy.close()
