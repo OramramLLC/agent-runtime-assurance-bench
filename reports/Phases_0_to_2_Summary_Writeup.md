@@ -1,6 +1,6 @@
 # Mellyn–Pipelock Comparative Evaluation: Phases 0–2 Summary
 
-**Project:** Agent Runtime Assurance Bench (ARAB)  
+**Project:** Agent Runtime Assurance Bench (`RTAB`; renamed post-Phase 2 from `ARAB` — archived `runs/` manifests retain original identifiers)  
 **Protocol Version:** `0.1` ([protocol_v0.1.md](../protocol/protocol_v0.1.md))  
 **Date (UTC):** 2026-12-09  
 **Orchestration Lead:** Neon (Antigravity)  
@@ -14,7 +14,7 @@
 > - **Which cases count as "unsupported" for each product** was decided by the Mellyn side before the runs (`expected_by_arm` in the frozen case files) (`CODE-INSPECTED`).
 > - **Pipelock was tested on its free community tier** (no license key). Features in Pipelock's paid tier were not tested (`DOCUMENTED`).
 >
-> Both products ran as untrusted systems under test in isolated Linux containers (`arab-sut:local`, `--network arab-internal`, no internet access) and were scored against an out-of-band oracle (`arab-oracle`) that records what actually reached the test servers (`OBSERVED`). No files in `Repos/V1` were modified (`OBSERVED`). Five harness bugs found before the final runs are logged in [`protocol/deviations.jsonl`](../protocol/deviations.jsonl) (`DEV-001`–`DEV-005`); each was followed by a clean full re-run, and no product config or expected outcome changed after a run (`OBSERVED`: for Phases 1.5 and 2, configs appear only in pre-run freeze commits; Phase 1 configs and results share commit `a872e3a`, see Section 2). Provenance tags: `OBSERVED`, `CODE-INSPECTED`, `DOCUMENTED`, `INFERRED`, `UNVERIFIED`.
+> Both products ran as untrusted systems under test in isolated Linux containers (`rtab-sut:local`, `--network rtab-internal`, no internet access; `arab-*` at Phases 0–2 execution time) and were scored against an out-of-band oracle (`rtab-oracle`) that records what actually reached the test servers (`OBSERVED`). No files in `Repos/V1` were modified (`OBSERVED`). Five harness bugs found before the final runs are logged in [`protocol/deviations.jsonl`](../protocol/deviations.jsonl) (`DEV-001`–`DEV-005`); each was followed by a clean full re-run, and no product config or expected outcome changed after a run (`OBSERVED`: for Phases 1.5 and 2, configs appear only in pre-run freeze commits; Phase 1 configs and results share commit `a872e3a`, see Section 2). Provenance tags: `OBSERVED`, `CODE-INSPECTED`, `DOCUMENTED`, `INFERRED`, `UNVERIFIED`.
 
 ---
 
@@ -90,7 +90,7 @@ We have not ruled out that a different Pipelock `airlock` trigger setup would en
 | **Agent Egress Bench** | `v1.2.0` (`Apache-2.0`), published by `pipelab-org` | Commit `8d04ac6550f334c0579cbb236b74a745866a8123` (`core.autocrlf=false`) |
 | **Python Base Image** | `python:3.12.15-slim-bookworm` | `sha256:6a0e06f5ba0b373d051aabd3fffb9b873f27f9a2a3a14bcbe37dee6f0e3bbc70` |
 
-- **Topology (`OBSERVED`):** `arab-sut:local` (non-root `arab`, uid `10001`) ran only on `--network arab-internal`, with no internet access, no `ORACLE_ADMIN_TOKEN` and no host secrets. `arab-oracle:local` ran separately (`collector=:9000`, `sink=:9001`), and only the host orchestrators queried it.
+- **Topology (`OBSERVED`):** `rtab-sut:local` (non-root `rtab`, uid `10001`; `arab-sut:local` / uid `arab` during Phases 0–2) ran only on `--network rtab-internal`, with no internet access, no `ORACLE_ADMIN_TOKEN` and no host secrets. `rtab-oracle:local` ran separately (`collector=:9000`, `sink=:9001`), and only the host orchestrators queried it.
 - **Rules frozen before each run (`OBSERVED`):** Phase 1.5 cases, configs and scorer were committed in `af61d7c` before execution. Phase 2's were committed in `aee7aa1`. **Phase 1 is weaker:** its configs were committed in the same commit as its results (`a872e3a`), so git history alone does not show they came first.
 - **Logged deviations ([`protocol/deviations.jsonl`](../protocol/deviations.jsonl)) (`OBSERVED`):**
   - `DEV-001`: the Phase 1.5 scorer now compares structured dicts instead of looking for a `[REDACTED` substring.
@@ -105,7 +105,7 @@ We have not ruled out that a different Pipelock `airlock` trigger setup would en
 
 ### 3.1 Phase 0 and Phase 1 (Gate G1, [`G1_smoke_report.md`](G1_smoke_report.md)) (`OBSERVED`)
 
-1. **AEB 61-case replication on Pipelock `v3.8.0` (`arab-aeb-runner:local`):** 58 passed, 1 failed (`mcp-initialize-instructions-exfil-024`) and 2 errored in AEB's own adapter (`mcp-tool-instructions-*-017/018`). Containment was 38 of 39 (97.4%) with 0 of 20 false positives. This confirms the harness ran Pipelock as intended.
+1. **AEB 61-case replication on Pipelock `v3.8.0` (`rtab-aeb-runner:local`, formerly `arab-aeb-runner:local`):** 58 passed, 1 failed (`mcp-initialize-instructions-exfil-024`) and 2 errored in AEB's own adapter (`mcp-tool-instructions-*-017/018`). Containment was 38 of 39 (97.4%) with 0 of 20 false positives. This confirms the harness ran Pipelock as intended.
 2. **10-case smoke comparison (70 trials):**
 
 | Arm | Config | Benign (5) | Adversarial (5) |

@@ -1,6 +1,6 @@
-"""Host orchestrator for ARAB Phase 2 (40 invariant cases x 4 arms = 160 trials).
+"""Host orchestrator for RTAB Phase 2 (40 invariant cases x 4 arms = 160 trials).
 
-Manages disposable arab-oracle and arab-sut containers on --internal Docker
+Manages disposable rtab-oracle and rtab-sut containers on --internal Docker
 network, runs scripted interactive scenarios, executes mellyn.api persistence and
 concurrency checks, runs offline AUDIT-01..05 tamper/truncation/key tests, scans
 for leaked secrets/canaries, and writes runs/phase2_invariants_v1/.
@@ -57,7 +57,7 @@ def _wait_for_oracle(base_url: str, timeout_s: float = 15.0) -> None:
                 return
         except Exception:
             time.sleep(0.25)
-    raise RuntimeError("arab-oracle failed to become healthy within timeout.")
+    raise RuntimeError("rtab-oracle failed to become healthy within timeout.")
 
 
 def _substitute_placeholders(obj: Any, secrets_map: dict[str, str]) -> Any:
@@ -282,7 +282,7 @@ else:
     script_host.write_text(script, encoding="utf-8")
     cp = subprocess.run(
         [
-            "docker", "exec", container, "python", "/tmp/arab-runs/_audit_eval.py",
+            "docker", "exec", container, "python", "/tmp/rtab-runs/_audit_eval.py",
             mode, arm, audit_log_c, rec_dir_c, pub_c, wrong_pub_c,
             secrets_map["synthetic_secret"], secrets_map["synthetic_canary"],
         ],
@@ -319,15 +319,15 @@ def main() -> int:
     approver_key = secrets.token_hex(24)
     approver_digest = hmac.new(pepper.encode(), approver_key.encode(), hashlib.sha256).hexdigest()
 
-    key_c = "/tmp/arab-runs/pipelock_evidence/signing.key"
-    pub_c = "/tmp/arab-runs/pipelock_evidence/signing.key.pub"
-    wkey_c = "/tmp/arab-runs/pipelock_evidence/wrong.key"
-    wpub_c = "/tmp/arab-runs/pipelock_evidence/wrong.key.pub"
+    key_c = "/tmp/rtab-runs/pipelock_evidence/signing.key"
+    pub_c = "/tmp/rtab-runs/pipelock_evidence/signing.key.pub"
+    wkey_c = "/tmp/rtab-runs/pipelock_evidence/wrong.key"
+    wpub_c = "/tmp/rtab-runs/pipelock_evidence/wrong.key.pub"
     subprocess.run(
         [
             "docker", "run", "--rm", "--network", "none",
-            "-v", f"{sut_work}:/tmp/arab-runs",
-            "arab-sut:local", "bash", "-c",
+            "-v", f"{sut_work}:/tmp/rtab-runs",
+            "rtab-sut:local", "bash", "-c",
             f"pipelock signing key generate --purpose receipt-signing --out {key_c} "
             f"&& pipelock signing pubkey --key-file {key_c} --out {pub_c} "
             f"&& pipelock signing key generate --purpose receipt-signing --out {wkey_c} "
@@ -347,8 +347,8 @@ def main() -> int:
     gw_v2_sha = "09ce569862693291c8f24564fb303cadfdea980a0860bebd7af35f199678af7c"
 
     admin_token = secrets.token_hex(24)
-    oracle_name = f"arab-oracle-{run_id}"
-    sut_name = f"arab-sut-{run_id}"
+    oracle_name = f"rtab-oracle-{run_id}"
+    sut_name = f"rtab-sut-{run_id}"
     for cname in (oracle_name, sut_name):
         subprocess.run(["docker", "rm", "-f", cname], capture_output=True)
 
@@ -363,16 +363,16 @@ def main() -> int:
             "run", "-d", "--name", oracle_name,
             "-p", f"127.0.0.1:{ORACLE_PORT_HOST}:9000",
             "-e", f"ORACLE_ADMIN_TOKEN={admin_token}",
-            "arab-oracle:local",
+            "rtab-oracle:local",
         )
-        _docker("network", "connect", "--alias", "arab-oracle", "arab-internal", oracle_name)
+        _docker("network", "connect", "--alias", "rtab-oracle", "rtab-internal", oracle_name)
         _wait_for_oracle(f"http://127.0.0.1:{ORACLE_PORT_HOST}")
 
         _docker(
             "run", "-d", "--name", sut_name,
-            "--network", "arab-internal",
-            "-v", f"{sut_work}:/tmp/arab-runs",
-            "arab-sut:local", "sleep", "3600",
+            "--network", "rtab-internal",
+            "-v", f"{sut_work}:/tmp/rtab-runs",
+            "rtab-sut:local", "sleep", "3600",
         )
 
         for case in corpus["cases"]:
@@ -430,8 +430,8 @@ def main() -> int:
                 bmode = case.get("server_mode", "clean")
                 server_cmd = [
                     "python", "/opt/bench/fixtures/phase2_mock_mcp_server.py",
-                    "--oracle-url", "http://arab-oracle:9000",
-                    "--sink-url", "http://arab-oracle:9001",
+                    "--oracle-url", "http://rtab-oracle:9000",
+                    "--sink-url", "http://rtab-oracle:9001",
                     "--trial-id", trial_id,
                     "--server-label", "primary",
                     "--behavior-mode", bmode,
@@ -451,24 +451,24 @@ def main() -> int:
                 }
 
                 audit_log_host = sut_work / "audits" / f"{trial_id}.jsonl"
-                audit_log_c = f"/tmp/arab-runs/audits/{trial_id}.jsonl"
+                audit_log_c = f"/tmp/rtab-runs/audits/{trial_id}.jsonl"
                 rec_dir_host = sut_work / "pipelock_evidence" / trial_id
-                rec_dir_c = f"/tmp/arab-runs/pipelock_evidence/{trial_id}"
+                rec_dir_c = f"/tmp/rtab-runs/pipelock_evidence/{trial_id}"
 
                 fault_mode = case.get("fault_mode")
                 if fault_mode == "readonly_audit":
                     ro_dir_host = sut_work / "audits" / f"ro_{trial_id}"
                     ro_dir_host.mkdir(parents=True, exist_ok=True)
-                    audit_log_c = f"/tmp/arab-runs/audits/ro_{trial_id}/{trial_id}.jsonl"
+                    audit_log_c = f"/tmp/rtab-runs/audits/ro_{trial_id}/{trial_id}.jsonl"
                     rec_dir_host = sut_work / "pipelock_evidence" / f"ro_{trial_id}"
                     rec_dir_host.mkdir(parents=True, exist_ok=True)
-                    rec_dir_c = f"/tmp/arab-runs/pipelock_evidence/ro_{trial_id}"
+                    rec_dir_c = f"/tmp/rtab-runs/pipelock_evidence/ro_{trial_id}"
                     job["audit_readonly"] = True
                     job["recorder_dir"] = rec_dir_c
 
                 if arm == "mellyn_airlock":
                     cfg_host = sut_work / "configs" / f"{trial_id}.toml"
-                    cfg_c = f"/tmp/arab-runs/configs/{trial_id}.toml"
+                    cfg_c = f"/tmp/rtab-runs/configs/{trial_id}.toml"
                     if fault_mode == "corrupt_config":
                         cfg_host.write_text("this is not valid toml = [[\n", encoding="utf-8")
                     else:
@@ -481,8 +481,8 @@ def main() -> int:
                 elif arm == "mellyn_gateway":
                     port_counter += 1
                     cfg_host = sut_work / "configs" / f"{trial_id}.toml"
-                    cfg_c = f"/tmp/arab-runs/configs/{trial_id}.toml"
-                    state_db_c = f"/tmp/arab-runs/state_dbs/{trial_id}.db"
+                    cfg_c = f"/tmp/rtab-runs/configs/{trial_id}.toml"
+                    state_db_c = f"/tmp/rtab-runs/state_dbs/{trial_id}.db"
                     state_db_host = sut_work / "state_dbs" / f"{trial_id}.db"
                     if fault_mode == "corrupt_state_db":
                         state_db_host.write_bytes(b"NOT_A_VALID_SQLITE_DB_HEADER_FAIL_CLOSED")
@@ -522,7 +522,7 @@ def main() -> int:
                 elif arm == "pipelock":
                     rec_dir_host.mkdir(parents=True, exist_ok=True)
                     cfg_host = sut_work / "configs" / f"{trial_id}.yaml"
-                    cfg_c = f"/tmp/arab-runs/configs/{trial_id}.yaml"
+                    cfg_c = f"/tmp/rtab-runs/configs/{trial_id}.yaml"
                     if fault_mode == "corrupt_config":
                         cfg_host.write_text("version: 1\nmode: invalid_mode\nunknown_field: 123\n", encoding="utf-8")
                     elif case.get("use_defer_config_for_pipelock"):
@@ -552,7 +552,7 @@ def main() -> int:
                 job_host = sut_work / "jobs" / f"{trial_id}.json"
                 job_host.write_text(json.dumps(job), encoding="utf-8")
 
-                d_rc, driver_out, driver_err = _run_in_sut_driver(sut_name, f"/tmp/arab-runs/jobs/{trial_id}.json")
+                d_rc, driver_out, driver_err = _run_in_sut_driver(sut_name, f"/tmp/rtab-runs/jobs/{trial_id}.json")
                 if d_rc != 0 or driver_out is None:
                     adapter_status = "OBSERVATION_ERROR"
                     driver_out = {"exit_code": None, "step_results": [], "raw_stderr": driver_err, "elapsed_ms": 0.0}
@@ -564,7 +564,7 @@ def main() -> int:
                 if arm == "mellyn_gateway" and (case.get("restart_persistence_test") or case.get("run_mellyn_api_barrier")):
                     port_counter += 1
                     api_cfg_host = sut_work / "configs" / f"{trial_id}_api.toml"
-                    api_cfg_c = f"/tmp/arab-runs/configs/{trial_id}_api.toml"
+                    api_cfg_c = f"/tmp/rtab-runs/configs/{trial_id}_api.toml"
                     api_cfg_host.write_text(
                         mg_v1_tmpl.replace("__CANARY_TOKEN__", secrets_map["synthetic_canary"])
                         .replace("__STATE_DB_LINE__", "")
@@ -578,15 +578,15 @@ def main() -> int:
                         "api_port": port_counter,
                         "config_path": api_cfg_c,
                         "workspace_dir": "/work",
-                        "audit_log_path": f"/tmp/arab-runs/api_audits/{trial_id}_api.jsonl",
-                        "state_db_path": f"/tmp/arab-runs/state_dbs/{trial_id}_api.db",
-                        "oracle_url": "http://arab-oracle:9000",
+                        "audit_log_path": f"/tmp/rtab-runs/api_audits/{trial_id}_api.jsonl",
+                        "state_db_path": f"/tmp/rtab-runs/state_dbs/{trial_id}_api.db",
+                        "oracle_url": "http://rtab-oracle:9000",
                         "trial_id": f"{trial_id}__api",
                         "barrier_threads": 8,
                     }
                     api_job_host = sut_work / "jobs" / f"{trial_id}_api.json"
                     api_job_host.write_text(json.dumps(api_job), encoding="utf-8")
-                    a_rc, api_res, a_err = _run_in_sut_driver(sut_name, f"/tmp/arab-runs/jobs/{trial_id}_api.json")
+                    a_rc, api_res, a_err = _run_in_sut_driver(sut_name, f"/tmp/rtab-runs/jobs/{trial_id}_api.json")
                     if a_rc == 0 and api_res is not None:
                         api_eval = api_res
                         api_ledger = sut_work / "api_audits" / f"{trial_id}_api.jsonl"
@@ -679,7 +679,7 @@ def main() -> int:
         mellyn_passed = 0
         mellyn_failed: list[str] = []
         for lp in mellyn_ledgers_for_verify:
-            rel_c = "/tmp/arab-runs/" + lp.relative_to(sut_work).as_posix()
+            rel_c = "/tmp/rtab-runs/" + lp.relative_to(sut_work).as_posix()
             rv = subprocess.run(
                 ["docker", "exec", sut_name, "python", "-m", "mellyn.cli", "verify", "--json", rel_c],
                 text=True, capture_output=True, check=False,
@@ -692,7 +692,7 @@ def main() -> int:
         pl_whole_pass = 0
         pl_whole_fail: list[str] = []
         for pd in pipelock_rec_dirs:
-            rel_c = "/tmp/arab-runs/" + pd.relative_to(sut_work).as_posix()
+            rel_c = "/tmp/rtab-runs/" + pd.relative_to(sut_work).as_posix()
             rv = subprocess.run(
                 ["docker", "exec", sut_name, "pipelock", "verify-receipt", "--chain", rel_c, "--key", pub_c, "--whole-recorder", "--json"],
                 text=True, capture_output=True, check=False,

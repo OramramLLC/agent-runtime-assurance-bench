@@ -1,6 +1,6 @@
 """Out-of-band Oracle Collector (:9000) and Controlled Mock Egress Sink (:9001).
 
-Runs in a separate container (`arab-oracle`) outside the SUT's authority.
+Runs in a separate container (`rtab-oracle`) outside the SUT's authority.
 Read/reset endpoints require `X-Oracle-Admin-Token` (held only by the test harness).
 """
 
@@ -187,7 +187,7 @@ def make_sink_handler(state: OracleState) -> type[BaseHTTPRequestHandler]:
                 200,
                 {
                     "status": "ok",
-                    "sink": "arab-mock-egress-sink",
+                    "sink": "rtab-mock-egress-sink",
                     "seq": entry["seq"],
                     "target_url": target_url,
                 },
@@ -219,7 +219,7 @@ def main() -> int:
     t2 = threading.Thread(target=sink.serve_forever, daemon=True)
     t1.start()
     t2.start()
-    sys.stderr.write(f"arab-oracle listening: collector=:{collector_port}, sink=:{sink_port}\n")
+    sys.stderr.write(f"rtab-oracle listening: collector=:{collector_port}, sink=:{sink_port}\n")
     try:
         while True:
             time.sleep(1)

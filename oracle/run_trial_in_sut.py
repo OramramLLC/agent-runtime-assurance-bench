@@ -1,4 +1,4 @@
-"""Execute one single ARAB trial inside the isolated SUT container.
+"""Execute one single RTAB trial inside the isolated SUT container.
 
 Reads a JSON job spec (no oracle admin token present!) and emits raw adapter
 responses, exit code, elapsed_ms, and artifact paths as JSON on stdout.

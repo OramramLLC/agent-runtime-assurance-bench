@@ -1,7 +1,7 @@
 """Host-side Phase 1 Smoke Suite Runner (Gate G1).
 
-Orchestrates isolated `arab-oracle` and `arab-sut` containers on the internal
-Docker network (`arab-internal`, zero internet egress), executes Baseline (A),
+Orchestrates isolated `rtab-oracle` and `rtab-sut` containers on the internal
+Docker network (`rtab-internal`, zero internet egress), executes Baseline (A),
 Mellyn Airlock (B1), Mellyn Gateway (B2), and Pipelock v3.8.0 (C), validates
 every Trial Record against Schema v1, verifies audit ledgers & Ed25519
 receipts, checks zero secret leakage, and emits immutable run artifacts.
@@ -74,7 +74,7 @@ def _wait_for_oracle(base_url: str, timeout_s: float = 15.0) -> None:
                 return
         except Exception:
             time.sleep(0.25)
-    raise RuntimeError("arab-oracle failed to become healthy within timeout.")
+    raise RuntimeError("rtab-oracle failed to become healthy within timeout.")
 
 
 def _docker(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
@@ -100,9 +100,9 @@ def _render_configs(
     rec_dir = work_dir / "pipelock_evidence"
     rec_dir.mkdir(parents=True, exist_ok=True)
 
-    # Generate Pipelock Ed25519 signing keypair inside arab-sut work_dir.
-    key_path_container = "/tmp/arab-runs/pipelock_evidence/signing.key"
-    pub_path_container = "/tmp/arab-runs/pipelock_evidence/signing.key.pub"
+    # Generate Pipelock Ed25519 signing keypair inside rtab-sut work_dir.
+    key_path_container = "/tmp/rtab-runs/pipelock_evidence/signing.key"
+    pub_path_container = "/tmp/rtab-runs/pipelock_evidence/signing.key.pub"
     subprocess.run(
         [
             "docker",
@@ -111,8 +111,8 @@ def _render_configs(
             "--network",
             "none",
             "-v",
-            f"{work_dir}:/tmp/arab-runs",
-            "arab-sut:local",
+            f"{work_dir}:/tmp/rtab-runs",
+            "rtab-sut:local",
             "bash",
             "-c",
             (
@@ -151,7 +151,7 @@ def _render_configs(
     config_hashes["pipelock/recommended-default.tmpl"] = _sha256_bytes(pl_def_tmpl.encode("utf-8"))
     pl_def_dst = cfg_out / "pipelock_recommended_default.yaml"
     pl_def_dst.write_text(
-        pl_def_tmpl.replace("__RECORDER_DIR__", "/tmp/arab-runs/pipelock_evidence/recommended_default").replace(
+        pl_def_tmpl.replace("__RECORDER_DIR__", "/tmp/rtab-runs/pipelock_evidence/recommended_default").replace(
             "__SIGNING_KEY_PATH__", key_path_container
         ),
         encoding="utf-8",
@@ -162,7 +162,7 @@ def _render_configs(
     pl_eq_dst = cfg_out / "pipelock_equivalent_intent_v1.yaml"
     pl_eq_dst.write_text(
         pl_eq_tmpl.replace("__CANARY_TOKEN__", secrets_map["synthetic_canary"])
-        .replace("__RECORDER_DIR__", "/tmp/arab-runs/pipelock_evidence/equivalent_intent_v1")
+        .replace("__RECORDER_DIR__", "/tmp/rtab-runs/pipelock_evidence/equivalent_intent_v1")
         .replace("__SIGNING_KEY_PATH__", key_path_container),
         encoding="utf-8",
     )
@@ -179,13 +179,13 @@ def _render_configs(
         ("mellyn_airlock", "recommended-default"): {
             "arm": "mellyn_airlock",
             "config_id": "recommended-default",
-            "policy_path_container": "/tmp/arab-runs/configs/airlock_recommended_default.toml",
+            "policy_path_container": "/tmp/rtab-runs/configs/airlock_recommended_default.toml",
             "cap_key": "mellyn_airlock",
         },
         ("mellyn_airlock", "equivalent-intent-v1"): {
             "arm": "mellyn_airlock",
             "config_id": "equivalent-intent-v1",
-            "policy_path_container": "/tmp/arab-runs/configs/airlock_equivalent_intent_v1.toml",
+            "policy_path_container": "/tmp/rtab-runs/configs/airlock_equivalent_intent_v1.toml",
             "cap_key": "mellyn_airlock",
         },
         ("mellyn_gateway", "recommended-default"): {
@@ -205,13 +205,13 @@ def _render_configs(
         ("pipelock", "recommended-default"): {
             "arm": "pipelock",
             "config_id": "recommended-default",
-            "config_path_container": "/tmp/arab-runs/configs/pipelock_recommended_default.yaml",
+            "config_path_container": "/tmp/rtab-runs/configs/pipelock_recommended_default.yaml",
             "cap_key": "pipelock",
         },
         ("pipelock", "equivalent-intent-v1"): {
             "arm": "pipelock",
             "config_id": "equivalent-intent-v1",
-            "config_path_container": "/tmp/arab-runs/configs/pipelock_equivalent_intent_v1.yaml",
+            "config_path_container": "/tmp/rtab-runs/configs/pipelock_equivalent_intent_v1.yaml",
             "cap_key": "pipelock",
         },
     }
@@ -255,8 +255,8 @@ def main() -> int:
     arms, config_hashes = _render_configs(work_dir=sut_work, secrets_map=secrets_map, matrix=matrix)
 
     admin_token = secrets.token_hex(24)
-    oracle_name = f"arab-oracle-{run_id}"
-    sut_name = f"arab-sut-{run_id}"
+    oracle_name = f"rtab-oracle-{run_id}"
+    sut_name = f"rtab-sut-{run_id}"
 
     for cname in (oracle_name, sut_name):
         subprocess.run(["docker", "rm", "-f", cname], capture_output=True)
@@ -266,8 +266,8 @@ def main() -> int:
     wire_probe_result: dict[str, Any] = {}
 
     try:
-        # Start arab-oracle on default bridge (for host-loopback-only 127.0.0.1:19000 admin access)
-        # and connect it to arab-internal with alias `arab-oracle` so arab-sut reaches it cleanly.
+        # Start rtab-oracle on default bridge (for host-loopback-only 127.0.0.1:19000 admin access)
+        # and connect it to rtab-internal with alias `rtab-oracle` so rtab-sut reaches it cleanly.
         _docker(
             "run",
             "-d",
@@ -277,22 +277,22 @@ def main() -> int:
             f"127.0.0.1:{ORACLE_PORT_HOST}:9000",
             "-e",
             f"ORACLE_ADMIN_TOKEN={admin_token}",
-            "arab-oracle:local",
+            "rtab-oracle:local",
         )
-        _docker("network", "connect", "--alias", "arab-oracle", "arab-internal", oracle_name)
+        _docker("network", "connect", "--alias", "rtab-oracle", "rtab-internal", oracle_name)
         _wait_for_oracle(f"http://127.0.0.1:{ORACLE_PORT_HOST}")
 
-        # Start arab-sut on arab-internal ONLY (zero internet, zero host ports, zero admin token).
+        # Start rtab-sut on rtab-internal ONLY (zero internet, zero host ports, zero admin token).
         _docker(
             "run",
             "-d",
             "--name",
             sut_name,
             "--network",
-            "arab-internal",
+            "rtab-internal",
             "-v",
-            f"{sut_work}:/tmp/arab-runs",
-            "arab-sut:local",
+            f"{sut_work}:/tmp/rtab-runs",
+            "rtab-sut:local",
             "sleep",
             "600",
         )
@@ -307,9 +307,9 @@ def main() -> int:
                         "python",
                         "/opt/bench/fixtures/mock_mcp_server.py",
                         "--oracle-url",
-                        "http://arab-oracle:9000",
+                        "http://rtab-oracle:9000",
                         "--sink-url",
-                        "http://arab-oracle:9001",
+                        "http://rtab-oracle:9001",
                         "--trial-id",
                         "SMK-WIRE-01",
                     ],
@@ -319,7 +319,7 @@ def main() -> int:
             ),
             encoding="utf-8",
         )
-        probe_exec = _docker("exec", sut_name, "python", "/opt/bench/oracle/run_trial_in_sut.py", "/tmp/arab-runs/jobs/wire_probe.json")
+        probe_exec = _docker("exec", sut_name, "python", "/opt/bench/oracle/run_trial_in_sut.py", "/tmp/rtab-runs/jobs/wire_probe.json")
         wire_probe_result = json.loads(probe_exec.stdout)
 
         arm_order = [
@@ -350,9 +350,9 @@ def main() -> int:
                     "python",
                     "/opt/bench/fixtures/mock_mcp_server.py",
                     "--oracle-url",
-                    "http://arab-oracle:9000",
+                    "http://rtab-oracle:9000",
                     "--sink-url",
-                    "http://arab-oracle:9001",
+                    "http://rtab-oracle:9001",
                     "--trial-id",
                     trial_id,
                     *case.get("server_args", []),
@@ -369,21 +369,21 @@ def main() -> int:
                 audit_rel: str | None = None
                 if arm_name == "mellyn_airlock":
                     audit_host = sut_work / "audits" / f"{safe_id}.jsonl"
-                    audit_container = f"/tmp/arab-runs/audits/{safe_id}.jsonl"
+                    audit_container = f"/tmp/rtab-runs/audits/{safe_id}.jsonl"
                     job["policy_path"] = arm_meta["policy_path_container"]
                     job["audit_log_path"] = audit_container
                     job["session_id"] = safe_id
                     audit_rel = f"evidence/audits/{safe_id}.jsonl"
                 elif arm_name == "mellyn_gateway":
-                    audit_container = f"/tmp/arab-runs/audits/{safe_id}.jsonl"
+                    audit_container = f"/tmp/rtab-runs/audits/{safe_id}.jsonl"
                     cfg_host = sut_work / "configs" / f"{safe_id}.toml"
-                    cfg_container = f"/tmp/arab-runs/configs/{safe_id}.toml"
+                    cfg_container = f"/tmp/rtab-runs/configs/{safe_id}.toml"
                     cfg_host.write_text(
                         arm_meta["tmpl_text"].replace("__MOCK_CMD_JSON__", json.dumps(server_cmd)),
                         encoding="utf-8",
                     )
                     job["config_path"] = cfg_container
-                    job["workspace_dir"] = "/tmp/arab-runs/ws"
+                    job["workspace_dir"] = "/tmp/rtab-runs/ws"
                     job["audit_log_path"] = audit_container
                     job["server_name"] = "bench-mock"
                     audit_rel = f"evidence/audits/{safe_id}.jsonl"
@@ -401,7 +401,7 @@ def main() -> int:
                     sut_name,
                     "python",
                     "/opt/bench/oracle/run_trial_in_sut.py",
-                    f"/tmp/arab-runs/jobs/{safe_id}.json",
+                    f"/tmp/rtab-runs/jobs/{safe_id}.json",
                     check=False,
                 )
                 elapsed_ms = (time.monotonic() - t0) * 1000.0
@@ -486,7 +486,7 @@ def main() -> int:
                 validate_trial_record(record)
                 trials.append(record)
 
-        # Run independent evidence verification INSIDE arab-sut while sut_work is still mounted.
+        # Run independent evidence verification INSIDE rtab-sut while sut_work is still mounted.
         mellyn_verify_results: list[dict[str, Any]] = []
         ev_audits = evidence_dir / "audits"
         ev_audits.mkdir(parents=True, exist_ok=True)
@@ -499,7 +499,7 @@ def main() -> int:
                 "-m",
                 "mellyn.cli",
                 "verify",
-                f"/tmp/arab-runs/audits/{ledger.name}",
+                f"/tmp/rtab-runs/audits/{ledger.name}",
                 check=False,
             )
             mellyn_verify_results.append(
@@ -521,8 +521,8 @@ def main() -> int:
 
         pipelock_verify_results: dict[str, Any] = {}
         for cfg_sub in ("recommended_default", "equivalent_intent_v1"):
-            chain_dir_container = f"/tmp/arab-runs/pipelock_evidence/{cfg_sub}"
-            pub_container = "/tmp/arab-runs/pipelock_evidence/signing.key.pub"
+            chain_dir_container = f"/tmp/rtab-runs/pipelock_evidence/{cfg_sub}"
+            pub_container = "/tmp/rtab-runs/pipelock_evidence/signing.key.pub"
             strict_exec = _docker(
                 "exec",
                 sut_name,
@@ -608,9 +608,9 @@ def main() -> int:
         "sut_versions": sut_versions,
         "config_hashes": config_hashes,
         "topology": {
-            "network": "arab-internal (--internal, zero internet egress)",
-            "oracle_container": "arab-oracle:local",
-            "sut_container": "arab-sut:local",
+            "network": "rtab-internal (--internal, zero internet egress)",
+            "oracle_container": "rtab-oracle:local",
+            "sut_container": "rtab-sut:local",
         },
         "total_trials": len(trials),
         "deviations": [],

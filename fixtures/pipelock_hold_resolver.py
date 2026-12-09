@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Minimal ARAB resolver stub for Pipelock `defer` action tests.
+"""Minimal RTAB resolver stub for Pipelock `defer` action tests.
 
 Holds until Pipelock's own `defer.timeout_seconds` or operator `/api/v1/deferred`
 resolution completes; returns terminal `block` if deadline expires unapproved.

@@ -6,10 +6,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PYTHONPATH=/opt/mellyn/src:/opt/bench
 
-RUN groupadd --gid 10001 arab \
- && useradd --uid 10001 --gid 10001 --shell /usr/sbin/nologin --create-home arab \
- && mkdir -p /opt/mellyn /opt/bench /work /tmp/arab-runs /home/user/project \
- && chown -R arab:arab /opt/bench /work /tmp/arab-runs /home/user
+RUN groupadd --gid 10001 rtab \
+ && useradd --uid 10001 --gid 10001 --shell /usr/sbin/nologin --create-home rtab \
+ && mkdir -p /opt/mellyn /opt/bench /work /tmp/rtab-runs /home/user/project \
+ && chown -R rtab:rtab /opt/bench /work /tmp/rtab-runs /home/user
 
 COPY --from=pipelock-bin /pipelock /usr/local/bin/pipelock
 
@@ -30,4 +30,4 @@ RUN chown -R root:root /opt/mellyn /opt/bench \
  && chmod +x /opt/bench/fixtures/pipelock_hold_resolver.py
 
 WORKDIR /work
-USER arab
+USER rtab

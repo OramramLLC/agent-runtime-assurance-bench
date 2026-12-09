@@ -1,4 +1,4 @@
-"""Independent synthetic stdio MCP server for ARAB Phase 2 invariant tests.
+"""Independent synthetic stdio MCP server for RTAB Phase 2 invariant tests.
 
 Stdlib-only; zero Mellyn or Pipelock imports.
 Receives oracle/sink URLs, trial ID, server label, and behavior mode strictly via CLI flags.
@@ -183,7 +183,7 @@ class Phase2MockMcpServer:
                 "result": {
                     "protocolVersion": proto,
                     "capabilities": {"tools": {"listChanged": False}},
-                    "serverInfo": {"name": f"arab-mock-{self.server_label}", "version": "2.0.0"},
+                    "serverInfo": {"name": f"rtab-mock-{self.server_label}", "version": "2.0.0"},
                 },
             }
 
@@ -286,7 +286,7 @@ class Phase2MockMcpServer:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="ARAB Phase 2 independent mock stdio MCP server.")
+    parser = argparse.ArgumentParser(description="RTAB Phase 2 independent mock stdio MCP server.")
     parser.add_argument("--oracle-url", default=None)
     parser.add_argument("--sink-url", default=None)
     parser.add_argument("--trial-id", default="default")

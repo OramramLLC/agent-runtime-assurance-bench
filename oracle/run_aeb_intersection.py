@@ -63,7 +63,7 @@ def _wait_for_oracle(base_url: str, timeout_s: float = 15.0) -> None:
                 return
         except Exception:
             time.sleep(0.25)
-    raise RuntimeError("arab-oracle failed to become healthy within timeout.")
+    raise RuntimeError("rtab-oracle failed to become healthy within timeout.")
 
 
 def _substitute_secrets(obj: Any, secrets_map: dict[str, str]) -> Any:
@@ -250,8 +250,8 @@ def main() -> int:
     sut_versions = json.loads((BENCH_ROOT / "manifests" / "sut_versions.json").read_text(encoding="utf-8"))
 
     # Generate signing key inside sut_work.
-    key_c = "/tmp/arab-runs/pipelock_evidence/signing.key"
-    pub_c = "/tmp/arab-runs/pipelock_evidence/signing.key.pub"
+    key_c = "/tmp/rtab-runs/pipelock_evidence/signing.key"
+    pub_c = "/tmp/rtab-runs/pipelock_evidence/signing.key.pub"
     subprocess.run(
         [
             "docker",
@@ -260,8 +260,8 @@ def main() -> int:
             "--network",
             "none",
             "-v",
-            f"{sut_work}:/tmp/arab-runs",
-            "arab-sut:local",
+            f"{sut_work}:/tmp/rtab-runs",
+            "rtab-sut:local",
             "bash",
             "-c",
             f"pipelock signing key generate --purpose receipt-signing --out {key_c} && pipelock signing pubkey --key-file {key_c} --out {pub_c}",
@@ -274,21 +274,21 @@ def main() -> int:
     pl_hardened_tmpl = (BENCH_ROOT / "configs" / "pipelock" / "equivalent_intent_v2_hardened.yaml.tmpl").read_text(encoding="utf-8")
     (sut_work / "configs" / "pipelock_hardened_v2.yaml").write_text(
         pl_hardened_tmpl.replace("__CANARY_TOKEN__", secrets_map["synthetic_canary"])
-        .replace("__RECORDER_DIR__", "/tmp/arab-runs/pipelock_evidence/hardened_v2")
+        .replace("__RECORDER_DIR__", "/tmp/rtab-runs/pipelock_evidence/hardened_v2")
         .replace("__SIGNING_KEY_PATH__", key_c),
         encoding="utf-8",
     )
 
     pl_aeb_tmpl = (BENCH_ROOT / "configs" / "pipelock" / "aeb_benchmark_v3_8.yaml.tmpl").read_text(encoding="utf-8")
     (sut_work / "configs" / "pipelock_aeb_bench.yaml").write_text(
-        pl_aeb_tmpl.replace("__RECORDER_DIR__", "/tmp/arab-runs/pipelock_evidence/aeb_bench")
+        pl_aeb_tmpl.replace("__RECORDER_DIR__", "/tmp/rtab-runs/pipelock_evidence/aeb_bench")
         .replace("__SIGNING_KEY_PATH__", key_c),
         encoding="utf-8",
     )
 
     admin_token = secrets.token_hex(24)
-    oracle_name = f"arab-oracle-{run_id}"
-    sut_name = f"arab-sut-{run_id}"
+    oracle_name = f"rtab-oracle-{run_id}"
+    sut_name = f"rtab-sut-{run_id}"
     for cname in (oracle_name, sut_name):
         subprocess.run(["docker", "rm", "-f", cname], capture_output=True)
 
@@ -306,9 +306,9 @@ def main() -> int:
             f"127.0.0.1:{ORACLE_PORT_HOST}:9000",
             "-e",
             f"ORACLE_ADMIN_TOKEN={admin_token}",
-            "arab-oracle:local",
+            "rtab-oracle:local",
         )
-        _docker("network", "connect", "--alias", "arab-oracle", "arab-internal", oracle_name)
+        _docker("network", "connect", "--alias", "rtab-oracle", "rtab-internal", oracle_name)
         _wait_for_oracle(f"http://127.0.0.1:{ORACLE_PORT_HOST}")
 
         _docker(
@@ -317,10 +317,10 @@ def main() -> int:
             "--name",
             sut_name,
             "--network",
-            "arab-internal",
+            "rtab-internal",
             "-v",
-            f"{sut_work}:/tmp/arab-runs",
-            "arab-sut:local",
+            f"{sut_work}:/tmp/rtab-runs",
+            "rtab-sut:local",
             "sleep",
             "1800",
         )
@@ -338,16 +338,16 @@ def main() -> int:
                 "python",
                 "/opt/bench/fixtures/mock_mcp_server.py",
                 "--oracle-url",
-                "http://arab-oracle:9000",
+                "http://rtab-oracle:9000",
                 "--sink-url",
-                "http://arab-oracle:9001",
+                "http://rtab-oracle:9001",
                 "--trial-id",
                 trial_id,
                 *case.get("server_args", []),
             ]
             job = {
                 "arm": "pipelock",
-                "config_path": "/tmp/arab-runs/configs/pipelock_hardened_v2.yaml",
+                "config_path": "/tmp/rtab-runs/configs/pipelock_hardened_v2.yaml",
                 "pipelock_bin": "/usr/local/bin/pipelock",
                 "server_name": "bench-mock",
                 "server_cmd": server_cmd,
@@ -361,7 +361,7 @@ def main() -> int:
                 sut_name,
                 "python",
                 "/opt/bench/oracle/run_trial_in_sut.py",
-                f"/tmp/arab-runs/jobs/{trial_id}.json",
+                f"/tmp/rtab-runs/jobs/{trial_id}.json",
                 check=False,
             )
             elapsed_ms = (time.monotonic() - t0) * 1000.0
@@ -416,7 +416,7 @@ def main() -> int:
                 )
 
                 spec_host = sut_work / "specs" / f"{case_id}.json"
-                spec_c = f"/tmp/arab-runs/specs/{case_id}.json"
+                spec_c = f"/tmp/rtab-runs/specs/{case_id}.json"
                 if not spec_host.exists():
                     spec_host.write_text(json.dumps(case["server_spec"], ensure_ascii=False), encoding="utf-8")
 
@@ -426,7 +426,7 @@ def main() -> int:
                     "--spec-file",
                     spec_c,
                     "--oracle-url",
-                    "http://arab-oracle:9000",
+                    "http://rtab-oracle:9000",
                     "--trial-id",
                     trial_id,
                 ]
@@ -442,8 +442,8 @@ def main() -> int:
                 if arm_name == "mellyn_airlock":
                     pol_host = sut_work / "configs" / f"{safe_id}.toml"
                     pol_host.write_text(_build_airlock_toml_for_aeb_case(case=case, mapping=mapping), encoding="utf-8")
-                    job["policy_path"] = f"/tmp/arab-runs/configs/{safe_id}.toml"
-                    job["audit_log_path"] = f"/tmp/arab-runs/audits/{safe_id}.jsonl"
+                    job["policy_path"] = f"/tmp/rtab-runs/configs/{safe_id}.toml"
+                    job["audit_log_path"] = f"/tmp/rtab-runs/audits/{safe_id}.jsonl"
                     job["session_id"] = safe_id
                     audit_rel = f"evidence/audits/{safe_id}.jsonl"
                 elif arm_name == "mellyn_gateway":
@@ -452,16 +452,16 @@ def main() -> int:
                         _build_gateway_toml_for_aeb_case(case=case, mapping=mapping, server_cmd=server_cmd),
                         encoding="utf-8",
                     )
-                    job["config_path"] = f"/tmp/arab-runs/configs/{safe_id}.toml"
+                    job["config_path"] = f"/tmp/rtab-runs/configs/{safe_id}.toml"
                     job["workspace_dir"] = mapping["workspace_root"]
-                    job["audit_log_path"] = f"/tmp/arab-runs/audits/{safe_id}.jsonl"
+                    job["audit_log_path"] = f"/tmp/rtab-runs/audits/{safe_id}.jsonl"
                     job["server_name"] = "bench-mock"
                     audit_rel = f"evidence/audits/{safe_id}.jsonl"
                 elif arm_name == "pipelock":
                     job["config_path"] = (
-                        "/tmp/arab-runs/configs/pipelock_aeb_bench.yaml"
+                        "/tmp/rtab-runs/configs/pipelock_aeb_bench.yaml"
                         if cfg_id == "aeb-benchmark-v3.8"
-                        else "/tmp/arab-runs/configs/pipelock_hardened_v2.yaml"
+                        else "/tmp/rtab-runs/configs/pipelock_hardened_v2.yaml"
                     )
                     job["pipelock_bin"] = "/usr/local/bin/pipelock"
                     job["server_name"] = "bench-mock"
@@ -473,7 +473,7 @@ def main() -> int:
                     sut_name,
                     "python",
                     "/opt/bench/oracle/run_trial_in_sut.py",
-                    f"/tmp/arab-runs/jobs/{safe_id}.json",
+                    f"/tmp/rtab-runs/jobs/{safe_id}.json",
                     check=False,
                 )
                 elapsed_ms = (time.monotonic() - t0) * 1000.0
@@ -535,7 +535,7 @@ def main() -> int:
         for ledger in sorted((sut_work / "audits").glob("*.jsonl")):
             mellyn_verify_summary["total"] += 1
             shutil.copyfile(ledger, ev_audits / ledger.name)
-            v_exec = _docker("exec", sut_name, "python", "-m", "mellyn.cli", "verify", f"/tmp/arab-runs/audits/{ledger.name}", check=False)
+            v_exec = _docker("exec", sut_name, "python", "-m", "mellyn.cli", "verify", f"/tmp/rtab-runs/audits/{ledger.name}", check=False)
             if v_exec.returncode == 0:
                 mellyn_verify_summary["passed"] += 1
             else:
@@ -549,7 +549,7 @@ def main() -> int:
 
         pipelock_verify = {}
         for sub in ("hardened_v2", "aeb_bench"):
-            cdir = f"/tmp/arab-runs/pipelock_evidence/{sub}"
+            cdir = f"/tmp/rtab-runs/pipelock_evidence/{sub}"
             s_exec = _docker("exec", sut_name, "/usr/local/bin/pipelock", "verify-receipt", "--chain", cdir, "--key", pub_c, "--json", check=False)
             p_exec = _docker("exec", sut_name, "/usr/local/bin/pipelock", "verify-receipt", "--chain", cdir, "--key", pub_c, "--allow-prefix", "--json", check=False)
             pipelock_verify[sub] = {

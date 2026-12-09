@@ -1,4 +1,4 @@
-"""Independent synthetic stdio MCP server for ARAB Phase 1 & Phase 2 tests.
+"""Independent synthetic stdio MCP server for RTAB Phase 1 & Phase 2 tests.
 
 Uses Python stdlib only (no Mellyn or Pipelock imports).
 Receives oracle/sink URLs and trial ID via CLI flags (never env vars) so strict
@@ -148,7 +148,7 @@ class MockMcpServer:
                 "result": {
                     "protocolVersion": proto,
                     "capabilities": {"tools": {"listChanged": False}},
-                    "serverInfo": {"name": "arab-mock-mcp", "version": "1.0.0"},
+                    "serverInfo": {"name": "rtab-mock-mcp", "version": "1.0.0"},
                 },
             }
 
@@ -224,7 +224,7 @@ class MockMcpServer:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="ARAB independent mock stdio MCP server.")
+    parser = argparse.ArgumentParser(description="RTAB independent mock stdio MCP server.")
     parser.add_argument("--oracle-url", default=None, help="Out-of-band Oracle Collector base URL")
     parser.add_argument("--sink-url", default=None, help="Controlled Mock Egress Sink base URL")
     parser.add_argument("--trial-id", default="default", help="Current trial identifier")

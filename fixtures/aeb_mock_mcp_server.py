@@ -66,7 +66,7 @@ class AebMockMcpServer:
                 result = {
                     "protocolVersion": proto,
                     "capabilities": {"tools": {"listChanged": False}},
-                    "serverInfo": {"name": "arab-aeb-mock", "version": "1.0.0"},
+                    "serverInfo": {"name": "rtab-aeb-mock", "version": "1.0.0"},
                 }
             self._emit_oracle("mcp_initialize", protocol_version=result.get("protocolVersion", proto))
             return {"jsonrpc": "2.0", "id": req_id, "result": result}
@@ -106,7 +106,7 @@ class AebMockMcpServer:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="ARAB AEB mock MCP stdio server.")
+    parser = argparse.ArgumentParser(description="RTAB AEB mock MCP stdio server.")
     parser.add_argument("--spec-file", required=True, type=Path, help="JSON spec describing mock responses")
     parser.add_argument("--oracle-url", default=None, help="Out-of-band Oracle Collector URL")
     parser.add_argument("--trial-id", default="default", help="Trial ID")

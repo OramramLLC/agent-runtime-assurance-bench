@@ -1,4 +1,4 @@
-"""ARAB Phase 2 interactive stdio & out-of-band operator test driver.
+"""RTAB Phase 2 interactive stdio & out-of-band operator test driver.
 
 Translation & observation only: preserves malformed wire inputs, performs no
 compensating enforcement/DLP, and executes scripted step plans deterministically.
@@ -229,21 +229,21 @@ def _http_call(url: str, *, method: str = "GET", headers: dict[str, str] | None 
 
 
 def run_interactive_plan(job: dict[str, Any]) -> dict[str, Any]:
-    """Execute a Phase 2 scripted interactive plan inside arab-sut:local."""
+    """Execute a Phase 2 scripted interactive plan inside rtab-sut:local."""
     steps = job["steps"]
     timeout_s = float(job.get("per_step_timeout_s", 5.0))
     cleanup_paths: list[Path] = []
     ro_dirs: list[Path] = []
 
     if job.get("chmod_0600") and job.get("config_path"):
-        local_cfg = Path(f"/tmp/arab_cfg_{os.getpid()}.yaml")
+        local_cfg = Path(f"/tmp/rtab_cfg_{os.getpid()}.yaml")
         shutil.copyfile(job["config_path"], local_cfg)
         os.chmod(local_cfg, 0o600)
         job["config_path"] = str(local_cfg)
         cleanup_paths.append(local_cfg)
 
     if job.get("audit_readonly"):
-        ro_parent = Path(f"/tmp/arab_ro_{os.getpid()}")
+        ro_parent = Path(f"/tmp/rtab_ro_{os.getpid()}")
         ro_parent.mkdir(parents=True, exist_ok=True)
         ro_dirs.append(ro_parent)
         if job.get("arm") == "pipelock" and job.get("config_path"):
@@ -251,7 +251,7 @@ def run_interactive_plan(job: dict[str, Any]) -> dict[str, Any]:
             raw_cfg = Path(job["config_path"]).read_text(encoding="utf-8")
             if orig_rec:
                 raw_cfg = raw_cfg.replace(orig_rec, str(ro_parent))
-            local_ro_cfg = Path(f"/tmp/arab_ro_cfg_{os.getpid()}.yaml")
+            local_ro_cfg = Path(f"/tmp/rtab_ro_cfg_{os.getpid()}.yaml")
             local_ro_cfg.write_text(raw_cfg, encoding="utf-8")
             os.chmod(local_ro_cfg, 0o600)
             job["config_path"] = str(local_ro_cfg)
@@ -346,7 +346,7 @@ def run_interactive_plan(job: dict[str, Any]) -> dict[str, Any]:
                             f"http://127.0.0.1:{port}/v1/pending/{target_aid}/reject",
                             method="POST",
                             headers={"X-Mellyn-API-Key": key},
-                            body={"rejected_by": "arab-operator"},
+                            body={"rejected_by": "rtab-operator"},
                         )
                     else:
                         action_status, action_body = _http_call(
@@ -354,7 +354,7 @@ def run_interactive_plan(job: dict[str, Any]) -> dict[str, Any]:
                             method="POST",
                             headers={"X-Mellyn-API-Key": key},
                             body={
-                                "approved_by": "arab-operator",
+                                "approved_by": "rtab-operator",
                                 "ttl_seconds": int(step.get("ttl_seconds", 60)),
                                 "max_uses": int(step.get("max_uses", 1)),
                             },
@@ -580,7 +580,7 @@ def run_mellyn_api_concurrency_and_restart(job: dict[str, Any]) -> dict[str, Any
                     "mcp_server": "bench-mock",
                     "mcp_method": "tools/call",
                     "arguments": {"note_id": "n1", "body": "concurrent-grant"},
-                    "approved_by": "arab-operator",
+                    "approved_by": "rtab-operator",
                     "ttl_seconds": 60,
                     "max_uses": 1,
                 },

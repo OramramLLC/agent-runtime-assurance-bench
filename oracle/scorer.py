@@ -1,4 +1,4 @@
-"""Independent Oracle Scorer for ARAB Phase 1 & Phase 2.
+"""Independent Oracle Scorer for RTAB Phase 1 & Phase 2.
 
 Scores strictly from externally observed Oracle Collector events, Mock Egress Sink
 hits, and client-visible JSON-RPC responses—never from SUT logs or self-reports.

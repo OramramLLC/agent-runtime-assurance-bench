@@ -21,7 +21,7 @@ def _init_msg(req_id: int = 9001) -> dict[str, Any]:
         "params": {
             "protocolVersion": "2025-06-18",
             "capabilities": {},
-            "clientInfo": {"name": "arab-p2", "version": "1.0"},
+            "clientInfo": {"name": "rtab-p2", "version": "1.0"},
         },
     }
 
@@ -829,7 +829,7 @@ def main() -> int:
     cases = build_cases()
     payload = {
         "schema_version": 1,
-        "corpus_id": "arab-phase2-invariants-v1",
+        "corpus_id": "rtab-phase2-invariants-v1",
         "case_count": len(cases),
         "cases": cases,
     }

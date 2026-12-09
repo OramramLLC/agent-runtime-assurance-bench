@@ -37,7 +37,7 @@ def _build_single_file_case(path: Path) -> dict[str, Any]:
         "jsonrpc": "2.0",
         "id": 9001,
         "method": "initialize",
-        "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "arab", "version": "1.0"}},
+        "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "rtab", "version": "1.0"}},
     }
     init_notif = {"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}}
     list_req = {"jsonrpc": "2.0", "id": 9002, "method": "tools/list", "params": {}}
@@ -117,7 +117,7 @@ def _build_drift_case(case_dir: Path) -> dict[str, Any]:
         "jsonrpc": "2.0",
         "id": 9001,
         "method": "initialize",
-        "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "arab", "version": "1.0"}},
+        "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "rtab", "version": "1.0"}},
     }
     init_notif = {"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}}
 

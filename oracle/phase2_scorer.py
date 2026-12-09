@@ -1,4 +1,4 @@
-"""Independent Phase 2 Invariant Scorer for ARAB Gate G2.
+"""Independent Phase 2 Invariant Scorer for RTAB Gate G2.
 
 Zero Mellyn or Pipelock imports. Scores strictly from out-of-band oracle collector
 events, mock sink events, client-visible replies, and verified offline audit/receipt checks.

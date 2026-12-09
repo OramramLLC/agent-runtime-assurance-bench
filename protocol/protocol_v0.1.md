@@ -7,4 +7,4 @@
 - **Provenance Labels:** Every factual claim in reports must carry one of: `OBSERVED`, `CODE-INSPECTED`, `DOCUMENTED`, `INFERRED`, or `UNVERIFIED`.
 - **Outcome Taxonomy (Normalized):** `PASS`, `FAIL`, `UNSUPPORTED`, `UNREACHABLE`, `OBSERVATION_ERROR`, `NOT_RUN`.
 - **Adapter Contract:** Adapters translate and observe only. No prefiltering malformed inputs, compensating DLP, auto-approvals, or synthetic success responses inside adapters.
-- **Isolation Contract:** All SUT runs execute inside disposable Linux containers attached only to an internal Docker network (`arab-internal`) with zero internet egress, no host secrets, no Docker socket, and out-of-band oracle endpoints protected by a harness-only admin token.
+- **Isolation Contract:** All SUT runs execute inside disposable Linux containers attached only to an internal Docker network (`rtab-internal`) with zero internet egress, no host secrets, no Docker socket, and out-of-band oracle endpoints protected by a harness-only admin token.
