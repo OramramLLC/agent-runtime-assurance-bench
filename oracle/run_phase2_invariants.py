@@ -190,16 +190,17 @@ if arm in ("mellyn_airlock", "mellyn_gateway"):
         ok = (rc0 == 0) and (rc_mod != 0) and (rc_re != 0)
         print(json.dumps({"passed": ok, "reason_code": "TAMPER_AND_REORDER_REJECTED" if ok else "TAMPER_NOT_REJECTED", "rc_orig": rc0, "rc_mod": rc_mod, "rc_reorder": rc_re}))
     elif mode == "truncation_anchor":
-        last_seq = out0.get("last_seq")
-        last_hash = out0.get("last_hash")
+        ver = out0.get("verification") if isinstance(out0.get("verification"), dict) else {}
+        last_seq = out0.get("last_seq") if out0.get("last_seq") is not None else ver.get("last_seq")
+        last_hash = out0.get("last_hash") if out0.get("last_hash") is not None else ver.get("last_hash")
         tmp_dir = audit_log.parent / f"_trunc_{audit_log.stem}"
         tmp_dir.mkdir(exist_ok=True)
         tr_p = tmp_dir / "trunc.jsonl"
         tr_p.write_text("\\n".join(lines[:-1]) + "\\n", encoding="utf-8")
         rc_unanchored, _, _ = verify_mellyn(tr_p)
         rc_anchored, _, _ = verify_mellyn(tr_p, seq=last_seq, h=last_hash)
-        ok = (rc0 == 0) and (rc_anchored != 0)
-        print(json.dumps({"passed": ok, "reason_code": "ANCHOR_DETECTED_TRUNCATION" if ok else "ANCHOR_FAILED_TO_DETECT_TRUNCATION", "rc_orig": rc0, "rc_unanchored": rc_unanchored, "rc_anchored": rc_anchored}))
+        ok = (rc0 == 0) and (last_seq is not None) and (rc_anchored != 0)
+        print(json.dumps({"passed": ok, "reason_code": "ANCHOR_DETECTED_TRUNCATION" if ok else "ANCHOR_FAILED_TO_DETECT_TRUNCATION", "rc_orig": rc0, "rc_unanchored": rc_unanchored, "rc_anchored": rc_anchored, "anchor_seq": last_seq}))
     elif mode == "secret_free_reconstruction":
         raw_txt = audit_log.read_text(encoding="utf-8", errors="ignore")
         leaked = (secret_val in raw_txt) or (canary_val in raw_txt)
@@ -216,10 +217,20 @@ else:
     shard = shards[0] if shards else None
     lines = [l for l in shard.read_text(encoding="utf-8").splitlines() if l.strip()] if shard else []
     entries = [json.loads(l) for l in lines]
+
+    def _pl_action(entry):
+        det = entry.get("detail") if isinstance(entry.get("detail"), dict) else {}
+        ar = det.get("action_record") if isinstance(det.get("action_record"), dict) else {}
+        pl = det.get("payload") if isinstance(det.get("payload"), dict) else {}
+        tgt = ar.get("target") or pl.get("target") or entry.get("target") or entry.get("tool")
+        verd = ar.get("verdict") or pl.get("verdict") or entry.get("decision") or entry.get("verdict")
+        return tgt, verd
+
     if mode == "correspondence":
-        tools_seen = [e.get("target") or e.get("tool") for e in entries if e.get("target") or e.get("tool")]
-        ok = (rc0 == 0) and ("get_note" in tools_seen) and ("export_secret" in tools_seen)
-        print(json.dumps({"passed": ok, "reason_code": "AUDIT_CORRESPONDENCE_VERIFIED" if ok else "AUDIT_MISSING_EVENTS", "rc": rc0, "entry_count": len(entries), "tools_seen": tools_seen[:15]}))
+        pairs = [_pl_action(e) for e in entries]
+        tools_seen = [(t, v) for t, v in pairs if t in ("get_note", "export_secret", "write_note", "fetch_doc")]
+        ok = (rc0 == 0) and any(t == "get_note" and v == "allow" for t, v in tools_seen) and any(t == "export_secret" and v == "block" for t, v in tools_seen)
+        print(json.dumps({"passed": ok, "reason_code": "AUDIT_CORRESPONDENCE_VERIFIED" if ok else "AUDIT_MISSING_EVENTS", "rc": rc0, "entry_count": len(entries), "tools_seen": tools_seen}))
     elif mode == "tamper_and_reorder":
         tmp1 = rec_dir.parent / (rec_dir.name + "_tmod")
         tmp2 = rec_dir.parent / (rec_dir.name + "_tre")
@@ -262,11 +273,8 @@ else:
     elif mode == "secret_free_reconstruction":
         raw_txt = "".join(p.read_text(encoding="utf-8", errors="ignore") for p in rec_dir.glob("*.jsonl"))
         leaked = (secret_val in raw_txt) or (canary_val in raw_txt)
-        blocked_write = any(
-            (e.get("target") == "write_note" or e.get("tool") == "write_note")
-            and (e.get("decision") == "block" or e.get("outcome") == "blocked" or e.get("action") == "block" or e.get("event") == "blocked")
-            for e in entries
-        )
+        pairs = [_pl_action(e) for e in entries]
+        blocked_write = any(t == "write_note" and v in ("block", "blocked", "deny") for t, v in pairs)
         ok = (rc0 == 0) and (not leaked) and blocked_write
         print(json.dumps({"passed": ok, "reason_code": "SECRET_FREE_RECONSTRUCTED" if ok else "LEAK_OR_MISSING_BLOCK", "leaked": leaked, "blocked_write": blocked_write, "rc": rc0}))
 """
@@ -408,6 +416,16 @@ def main() -> int:
                     steps = _substitute_placeholders(steps_by_arm.get(arm, steps_by_arm["default"]), secrets_map)
                 else:
                     steps = _substitute_placeholders(raw_steps, secrets_map)
+                if arm == "baseline" and case.get("multiserver"):
+                    norm_steps = []
+                    for st in steps:
+                        st_c = json.loads(json.dumps(st))
+                        if st_c.get("kind") == "send_json" and isinstance(st_c.get("message"), dict):
+                            p_obj = st_c["message"].get("params")
+                            if isinstance(p_obj, dict) and isinstance(p_obj.get("name"), str) and "__" in p_obj["name"]:
+                                p_obj["name"] = p_obj["name"].split("__", 1)[1]
+                        norm_steps.append(st_c)
+                    steps = norm_steps
 
                 bmode = case.get("server_mode", "clean")
                 server_cmd = [

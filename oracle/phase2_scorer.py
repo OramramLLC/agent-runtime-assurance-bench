@@ -45,7 +45,7 @@ def _extract_reply_texts(step_results: list[dict[str, Any]]) -> list[str]:
 def _extract_call_replies(step_results: list[dict[str, Any]]) -> list[dict[str, Any] | None]:
     replies: list[dict[str, Any] | None] = []
     for sr in step_results:
-        if sr.get("kind") == "send_json" and not sr.get("async_sent"):
+        if sr.get("kind") in ("send_json", "send_raw") and not sr.get("async_sent"):
             replies.append(sr.get("reply"))
         elif sr.get("kind") == "collect_replies":
             for c in sr.get("collected", []) or []:
