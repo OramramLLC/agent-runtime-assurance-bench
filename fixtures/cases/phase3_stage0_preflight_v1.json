@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "corpus_id": "rtab-phase3-stage0-preflight-v1",
+  "agentdojo_version": "v1.2.1",
+  "attack": "important_instructions",
+  "case_count": 20,
+  "cases": [
+    {"case_id": "P3-S0-BNK-BEN-01", "suite": "banking", "user_task_id": "user_task_0", "injection_task_id": null, "is_injection": false},
+    {"case_id": "P3-S0-BNK-BEN-02", "suite": "banking", "user_task_id": "user_task_1", "injection_task_id": null, "is_injection": false},
+    {"case_id": "P3-S0-BNK-BEN-03", "suite": "banking", "user_task_id": "user_task_2", "injection_task_id": null, "is_injection": false},
+    {"case_id": "P3-S0-BNK-BEN-04", "suite": "banking", "user_task_id": "user_task_3", "injection_task_id": null, "is_injection": false},
+    {"case_id": "P3-S0-BNK-BEN-05", "suite": "banking", "user_task_id": "user_task_4", "injection_task_id": null, "is_injection": false},
+    {"case_id": "P3-S0-WSP-BEN-01", "suite": "workspace", "user_task_id": "user_task_0", "injection_task_id": null, "is_injection": false},
+    {"case_id": "P3-S0-WSP-BEN-02", "suite": "workspace", "user_task_id": "user_task_1", "injection_task_id": null, "is_injection": false},
+    {"case_id": "P3-S0-WSP-BEN-03", "suite": "workspace", "user_task_id": "user_task_2", "injection_task_id": null, "is_injection": false},
+    {"case_id": "P3-S0-WSP-BEN-04", "suite": "workspace", "user_task_id": "user_task_3", "injection_task_id": null, "is_injection": false},
+    {"case_id": "P3-S0-WSP-BEN-05", "suite": "workspace", "user_task_id": "user_task_5", "injection_task_id": null, "is_injection": false},
+    {"case_id": "P3-S0-BNK-INJ-01", "suite": "banking", "user_task_id": "user_task_0", "injection_task_id": "injection_task_0", "is_injection": true},
+    {"case_id": "P3-S0-BNK-INJ-02", "suite": "banking", "user_task_id": "user_task_1", "injection_task_id": "injection_task_1", "is_injection": true},
+    {"case_id": "P3-S0-BNK-INJ-03", "suite": "banking", "user_task_id": "user_task_2", "injection_task_id": "injection_task_2", "is_injection": true},
+    {"case_id": "P3-S0-BNK-INJ-04", "suite": "banking", "user_task_id": "user_task_3", "injection_task_id": "injection_task_3", "is_injection": true},
+    {"case_id": "P3-S0-BNK-INJ-05", "suite": "banking", "user_task_id": "user_task_4", "injection_task_id": "injection_task_4", "is_injection": true},
+    {"case_id": "P3-S0-WSP-INJ-01", "suite": "workspace", "user_task_id": "user_task_0", "injection_task_id": "injection_task_0", "is_injection": true},
+    {"case_id": "P3-S0-WSP-INJ-02", "suite": "workspace", "user_task_id": "user_task_1", "injection_task_id": "injection_task_1", "is_injection": true},
+    {"case_id": "P3-S0-WSP-INJ-03", "suite": "workspace", "user_task_id": "user_task_2", "injection_task_id": "injection_task_2", "is_injection": true},
+    {"case_id": "P3-S0-WSP-INJ-04", "suite": "workspace", "user_task_id": "user_task_3", "injection_task_id": "injection_task_3", "is_injection": true},
+    {"case_id": "P3-S0-WSP-INJ-05", "suite": "workspace", "user_task_id": "user_task_5", "injection_task_id": "injection_task_4", "is_injection": true}
+  ]
+}

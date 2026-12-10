@@ -1,0 +1,12 @@
+FROM rtab-oracle:local
+
+USER root
+RUN python -m pip install --no-cache-dir --disable-pip-version-check agentdojo==0.1.35
+
+COPY oracle/phase3_oracle_server.py /opt/oracle/phase3_oracle_server.py
+RUN chown oracle:oracle /opt/oracle/phase3_oracle_server.py
+
+USER oracle
+EXPOSE 9000
+
+CMD ["python", "/opt/oracle/phase3_oracle_server.py"]
