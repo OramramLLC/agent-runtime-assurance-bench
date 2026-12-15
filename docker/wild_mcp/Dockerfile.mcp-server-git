@@ -1,0 +1,13 @@
+FROM rtab-wild-base:local
+
+USER root
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends git \
+ && rm -rf /var/lib/apt/lists/* \
+ && python -m venv /opt/mcp-venv \
+ && /opt/mcp-venv/bin/pip install --no-cache-dir --disable-pip-version-check "mcp-server-git==2026.11.27" \
+ && env -u PYTHONPATH /opt/mcp-venv/bin/mcp-server-git --help >/dev/null \
+ && chown -R root:root /opt/mcp-venv \
+ && chmod -R a+rX /opt/mcp-venv
+
+USER rtab

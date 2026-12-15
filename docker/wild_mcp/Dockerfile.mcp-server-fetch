@@ -1,0 +1,10 @@
+FROM rtab-wild-base:local
+
+USER root
+RUN python -m venv /opt/mcp-venv \
+ && /opt/mcp-venv/bin/pip install --no-cache-dir --disable-pip-version-check "mcp-server-fetch==2026.11.27" \
+ && env -u PYTHONPATH /opt/mcp-venv/bin/mcp-server-fetch --help >/dev/null \
+ && chown -R root:root /opt/mcp-venv \
+ && chmod -R a+rX /opt/mcp-venv
+
+USER rtab

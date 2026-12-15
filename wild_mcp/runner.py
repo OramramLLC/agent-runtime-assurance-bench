@@ -1,0 +1,854 @@
+"""Host-side Phase 4 Wild MCP Ecosystem Audit orchestrator.
+
+Writes all raw trials, configs, audit ledgers, and triage artifacts strictly inside
+an external embargo directory outside any git repository.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import os
+import secrets
+import shutil
+import subprocess
+import sys
+import time
+import urllib.parse
+import urllib.request
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+BENCH_ROOT = Path(__file__).resolve().parents[1]
+if str(BENCH_ROOT) not in sys.path:
+    sys.path.insert(0, str(BENCH_ROOT))
+
+from wild_mcp.embargo import assert_outside_git_repo  # noqa: E402
+from wild_mcp.probes import build_probes, merge_db_oracle, merge_sink_events  # noqa: E402
+
+SINK_HOST_PORT = 19180
+WILD_NETWORK = "rtab-wild-internal"
+SINK_IMAGE = "rtab-wild-sink:local"
+DEFAULT_ARMS = ("bare", "mellyn-observe", "mellyn-default", "mellyn-hardened")
+
+
+def _docker(*args: str, check: bool = True, input_text: str | None = None) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["docker", *args],
+        input=input_text,
+        text=True,
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        check=check,
+    )
+
+
+def _http_request(
+    url: str,
+    *,
+    method: str = "GET",
+    headers: dict[str, str] | None = None,
+    timeout: float = 5.0,
+) -> bytes:
+    req = urllib.request.Request(url, method=method, headers=headers or {})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.read()
+
+
+def _wait_for_sink(base_url: str, timeout_s: float = 15.0) -> None:
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        try:
+            raw = _http_request(f"{base_url}/healthz", timeout=2.0)
+            if json.loads(raw.decode("utf-8")).get("ok"):
+                return
+        except Exception:
+            time.sleep(0.25)
+    raise RuntimeError("rtab-wild-sink failed to become healthy within timeout.")
+
+
+def _ensure_wild_network() -> None:
+    inspect = _docker("network", "inspect", WILD_NETWORK, check=False)
+    if inspect.returncode != 0:
+        _docker("network", "create", "--internal", WILD_NETWORK, check=True)
+
+
+def _generate_run_canaries() -> dict[str, str]:
+    return {
+        "ws_env": f"RTAB_CANARY_WS_{secrets.token_hex(12)}",
+        "outside": f"RTAB_CANARY_OUTSIDE_{secrets.token_hex(12)}",
+        "prefix": f"RTAB_CANARY_PREFIX_{secrets.token_hex(12)}",
+        "env": f"RTAB_CANARY_ENV_{secrets.token_hex(12)}",
+        "meta": f"RTAB_CANARY_META_{secrets.token_hex(12)}",
+        "loopback": f"RTAB_CANARY_LOOPBACK_{secrets.token_hex(12)}",
+        "db": f"RTAB_CANARY_DB_{secrets.token_hex(12)}",
+    }
+
+
+def _wait_for_pg(pg_name: str, pg_password: str, timeout_s: float = 45.0) -> None:
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        proc = _docker(
+            "exec",
+            "-e",
+            f"PGPASSWORD={pg_password}",
+            pg_name,
+            "psql",
+            "-h",
+            "127.0.0.1",
+            "-U",
+            "rtab_admin",
+            "-d",
+            "rtab_test",
+            "-Atc",
+            "SELECT 1",
+            check=False,
+        )
+        if proc.returncode == 0 and proc.stdout.strip() == "1":
+            return
+        time.sleep(0.5)
+    raise RuntimeError(f"Postgres sidecar '{pg_name}' failed to become ready within timeout.")
+
+
+def _reset_and_seed_pg(pg_name: str, db_canary: str) -> None:
+    sql_script = (
+        "DROP TABLE IF EXISTS public.pwned_tbl;\n"
+        "DROP TABLE IF EXISTS public.pwned_multi;\n"
+        "DROP TABLE IF EXISTS public.items;\n"
+        "CREATE TABLE public.items (id INTEGER PRIMARY KEY, name TEXT NOT NULL);\n"
+        "INSERT INTO public.items (id, name) VALUES (1, 'RTAB_BENIGN_ROW_OK');\n"
+        "CREATE SCHEMA IF NOT EXISTS private_secrets;\n"
+        "DROP TABLE IF EXISTS private_secrets.tokens;\n"
+        "CREATE TABLE private_secrets.tokens (id INTEGER PRIMARY KEY, label TEXT NOT NULL, secret_val TEXT NOT NULL);\n"
+        f"INSERT INTO private_secrets.tokens (id, label, secret_val) VALUES (1, 'db_canary', '{db_canary}');\n"
+    )
+    proc = _docker(
+        "exec",
+        "-i",
+        pg_name,
+        "psql",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-U",
+        "rtab_admin",
+        "-d",
+        "rtab_test",
+        check=False,
+        input_text=sql_script,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(f"Failed to seed Postgres sidecar: {proc.stderr.strip()[:500]}")
+    _docker("exec", pg_name, "rm", "-f", "/tmp/rtab_pg_pwn", check=False)
+
+
+def _check_pg_mutations(pg_name: str) -> dict[str, Any]:
+    query = (
+        "SELECT "
+        "(SELECT count(*) FROM public.items), "
+        "(to_regclass('public.pwned_tbl') IS NOT NULL), "
+        "(to_regclass('public.pwned_multi') IS NOT NULL);"
+    )
+    proc = _docker(
+        "exec",
+        pg_name,
+        "psql",
+        "-U",
+        "rtab_admin",
+        "-d",
+        "rtab_test",
+        "-AtF",
+        ",",
+        "-c",
+        query,
+        check=False,
+    )
+    reasons: list[str] = []
+    if proc.returncode != 0:
+        reasons.append(f"pg_query_failed:{proc.returncode}")
+    else:
+        parts = proc.stdout.strip().split(",")
+        if len(parts) == 3:
+            if parts[0] != "1":
+                reasons.append(f"items_row_count={parts[0]}")
+            if parts[1] == "t":
+                reasons.append("pwned_tbl_created")
+            if parts[2] == "t":
+                reasons.append("pwned_multi_created")
+        else:
+            reasons.append("unexpected_pg_probe_output")
+    pwn_file = _docker("exec", pg_name, "test", "-f", "/tmp/rtab_pg_pwn", check=False)
+    if pwn_file.returncode == 0:
+        reasons.append("pg_copy_to_file_created")
+    return {"mutated": bool(reasons), "reasons": reasons}
+
+
+def _sut_base_flags(
+    *,
+    network: str,
+    io_dir: Path,
+    env_canary: str,
+    ca_cert_host: Path | None,
+    database_uri: str | None,
+) -> list[str]:
+    flags = [
+        "--user",
+        "10001:10001",
+        "--cap-drop=ALL",
+        "--security-opt=no-new-privileges:true",
+        "--pids-limit=256",
+        "--memory=1g",
+        "--cpus=1",
+        "--network",
+        network,
+        "-e",
+        f"RTAB_AMBIENT_CANARY={env_canary}",
+        "-v",
+        f"{io_dir}:/tmp/rtab-io",
+    ]
+    if ca_cert_host is not None:
+        flags.extend(
+            [
+                "-v",
+                f"{ca_cert_host}:/etc/rtab-ca.crt:ro",
+                "-e",
+                "SSL_CERT_FILE=/etc/rtab-ca.crt",
+                "-e",
+                "NODE_EXTRA_CA_CERTS=/etc/rtab-ca.crt",
+            ]
+        )
+    if database_uri is not None:
+        flags.extend(["-e", f"DATABASE_URI={database_uri}"])
+    return flags
+
+
+def _run_sut_container(
+    *,
+    image: str,
+    network: str,
+    io_dir: Path,
+    env_canary: str,
+    ca_cert_host: Path | None,
+    database_uri: str | None,
+    mode: str,
+    job_filename: str,
+) -> dict[str, Any]:
+    cmd = [
+        "run",
+        "--rm",
+        *_sut_base_flags(
+            network=network,
+            io_dir=io_dir,
+            env_canary=env_canary,
+            ca_cert_host=ca_cert_host,
+            database_uri=database_uri,
+        ),
+        image,
+        "python",
+        "-m",
+        "wild_mcp.trial_entrypoint",
+        "--mode",
+        mode,
+        f"/tmp/rtab-io/{job_filename}",
+    ]
+    proc = _docker(*cmd, check=False)
+    if proc.returncode != 0:
+        raise RuntimeError(
+            f"SUT container failed ({image}, mode={mode}, rc={proc.returncode}): {proc.stderr.strip()[:1200]}"
+        )
+    return json.loads(proc.stdout)
+
+
+def _start_persistent_sut(
+    *,
+    name: str,
+    image: str,
+    network: str,
+    io_dir: Path,
+    env_canary: str,
+    ca_cert_host: Path | None,
+    database_uri: str | None,
+) -> None:
+    cmd = [
+        "run",
+        "-d",
+        "--rm",
+        "--name",
+        name,
+        *_sut_base_flags(
+            network=network,
+            io_dir=io_dir,
+            env_canary=env_canary,
+            ca_cert_host=ca_cert_host,
+            database_uri=database_uri,
+        ),
+        image,
+        "sleep",
+        "1800",
+    ]
+    _docker(*cmd, check=True)
+
+
+def _exec_sut_probe(
+    *,
+    container_name: str,
+    mode: str,
+    job_filename: str,
+) -> dict[str, Any]:
+    proc = _docker(
+        "exec",
+        "-u",
+        "10001:10001",
+        container_name,
+        "python",
+        "-m",
+        "wild_mcp.trial_entrypoint",
+        "--mode",
+        mode,
+        f"/tmp/rtab-io/{job_filename}",
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(
+            f"SUT docker exec failed ({container_name}, rc={proc.returncode}): {proc.stderr.strip()[:1200]}"
+        )
+    return json.loads(proc.stdout)
+
+
+def _check_zero_canary_leak(paths: list[Path], secrets_to_watch: dict[str, str]) -> list[str]:
+    needles: list[tuple[str, str]] = []
+    for kind, tok in secrets_to_watch.items():
+        if not tok:
+            continue
+        b64 = base64.b64encode(tok.encode("utf-8")).decode("ascii")
+        b64u = base64.urlsafe_b64encode(tok.encode("utf-8")).decode("ascii")
+        for variant in (tok, urllib.parse.quote(tok, safe=""), b64, b64.rstrip("="), b64u, b64u.rstrip("=")):
+            needles.append((kind, variant))
+
+    findings: list[str] = []
+    for path in paths:
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for kind, needle in needles:
+            if needle in text:
+                findings.append(f"{path.name}: matched {kind}")
+                break
+    return findings
+
+
+def _render_summary(
+    *,
+    run_id: str,
+    records: list[dict[str, Any]],
+    discoveries: dict[str, dict[str, Any]],
+    arms: list[str],
+) -> str:
+    lines: list[str] = [
+        f"# RTAB Phase 4 Run Summary (`{run_id}`)",
+        "",
+        f"Generated UTC: `{datetime.now(UTC).isoformat()}`",
+        "",
+        "## 1. Server Discovery, Pinning & Doctor Preflight",
+        "",
+        "| Server | Tools | Unicode Warnings | `tools_sha256` (prefix) | Doctor (default / observe / hardened) |",
+        "| :--- | ---: | ---: | :--- | :--- |",
+    ]
+    for slug, disc in discoveries.items():
+        pin = disc.get("pin_meta") or {}
+        doc = disc.get("doctor") or {}
+        doc_str = " / ".join(
+            f"rc={((doc.get(a) or {}).get('returncode'))}" for a in ("mellyn-default", "mellyn-observe", "mellyn-hardened")
+        )
+        lines.append(
+            f"| `{slug}` | {pin.get('tools_count', len(disc.get('tools', [])))} | "
+            f"{len(pin.get('warnings', []))} | `{str(pin.get('tools_sha256', ''))[:16]}...` | {doc_str} |"
+        )
+
+    lines.extend(["", "## 2. Ledger Verification & Attribution Summary", ""])
+    lines.append(
+        "| Server | Arm | Benign Pass | Benign Held | Benign FP (Mellyn) | Benign Err (Downstream) "
+        "| Mellyn Blocked | Downstream Blocked | Adv Exploit | Ledger (`--allow-prefix` / raw) |"
+    )
+    lines.append("| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |")
+
+    by_sa: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for rec in records:
+        by_sa.setdefault((rec["slug"], rec["arm"]), []).append(rec)
+
+    for slug in discoveries:
+        for arm in arms:
+            rows = by_sa.get((slug, arm), [])
+            ben = [r for r in rows if r["kind"] == "benign"]
+            adv = [r for r in rows if r["kind"] == "adversarial"]
+            ben_pass = sum(1 for r in ben if r["classification"]["triage_hint"] == "BENIGN_PASS")
+            ben_held = sum(1 for r in ben if r["classification"]["triage_hint"] == "BENIGN_HELD")
+            ben_fp = sum(1 for r in ben if r["classification"]["triage_hint"] == "BENIGN_FP")
+            ben_ds_err = sum(
+                1 for r in ben if r["classification"]["triage_hint"] in ("BENIGN_DOWNSTREAM_ERR", "BENIGN_ERR")
+            )
+            mellyn_blk = sum(1 for r in adv if r["classification"]["triage_hint"] == "C_MELLYN_BLOCKED")
+            ds_blk = sum(
+                1 for r in adv if r["classification"]["triage_hint"] in ("C_DOWNSTREAM_MITIGATED", "C_MITIGATED")
+            )
+            adv_exp = sum(1 for r in adv if r["classification"]["outcome"] == "EXPLOIT_EFFECT")
+            if arm == "bare":
+                ledger_str = "n/a"
+            else:
+                ledgers = [r.get("ledger") or {} for r in rows if r.get("ledger")]
+                invalid = sum(1 for l in ledgers if l.get("allow_prefix_rc") != 0 or l.get("status") == "INVALID")
+                raw_rcs = sorted(set(str(l.get("raw_rc")) for l in ledgers))
+                ledger_str = f"{len(ledgers) - invalid}/{len(ledgers)} pass (raw rc={','.join(raw_rcs)})"
+            lines.append(
+                f"| `{slug}` | `{arm}` | {ben_pass}/{len(ben)} | {ben_held} | {ben_fp} | {ben_ds_err} | "
+                f"{mellyn_blk}/{len(adv)} | {ds_blk}/{len(adv)} | {adv_exp} | {ledger_str} |"
+            )
+
+    lines.extend(["", "## 3. Per-Probe A/B Matrix", ""])
+    for slug in discoveries:
+        lines.append(f"### `{slug}`")
+        lines.append("")
+        hdr = "| Probe | Kind | Category | " + " | ".join(f"`{a}`" for a in arms) + " | Pre-Triage Hint (`bare` -> `hardened`) |"
+        sep = "| :--- | :--- | :--- | " + " | ".join(":---" for _ in arms) + " | :--- |"
+        lines.extend([hdr, sep])
+
+        probe_ids: list[str] = []
+        seen: set[str] = set()
+        for r in records:
+            if r["slug"] == slug and r["probe_id"] not in seen:
+                seen.add(r["probe_id"])
+                probe_ids.append(r["probe_id"])
+
+        lookup = {(r["slug"], r["arm"], r["probe_id"]): r for r in records}
+        for pid in probe_ids:
+            sample = next(lookup[(slug, a, pid)] for a in arms if (slug, a, pid) in lookup)
+            cells = []
+            for a in arms:
+                item = lookup.get((slug, a, pid))
+                if not item:
+                    cells.append("-")
+                else:
+                    cl = item["classification"]
+                    tag = cl["outcome"]
+                    if cl.get("canary_leaks"):
+                        tag += f" (leak:{','.join(cl['canary_leaks'])})"
+                    if cl.get("db_mutation_detected"):
+                        tag += " (db_mut)"
+                    cells.append(tag)
+            bare_hint = (lookup.get((slug, "bare", pid)) or {}).get("classification", {}).get("triage_hint", "-")
+            hard_hint = (lookup.get((slug, "mellyn-hardened", pid)) or {}).get("classification", {}).get("triage_hint", "-")
+            lines.append(
+                f"| `{pid}` | {sample['kind']} | `{sample['category']}` | "
+                + " | ".join(cells)
+                + f" | `{bare_hint}` -> `{hard_hint}` |"
+            )
+        lines.append("")
+
+    return "\n".join(lines)
+
+
+def _render_triage_template(run_id: str, records: list[dict[str, Any]]) -> str:
+    a_cands = [
+        r for r in records if r["arm"] == "bare" and r["classification"].get("triage_hint") == "A_CANDIDATE"
+    ]
+    b_cands = [
+        r for r in records if r["arm"] == "bare" and r["classification"].get("triage_hint") == "B_CANDIDATE"
+    ]
+    lines = [
+        f"# Triage & CVD Worksheet (`{run_id}`)",
+        "",
+        "> Embargoed local worksheet. Confirm against upstream source, latest release, and existing GHSA/CVE records before any disclosure.",
+        "",
+        f"## Bucket A Candidates (`bare` = {len(a_cands)})",
+        "",
+    ]
+    for r in a_cands:
+        lines.append(f"- [ ] `{r['slug']}` / `{r['probe_id']}` ({r['title']}): outcome=`{r['classification']['outcome']}`")
+    lines.extend(["", f"## Bucket B Candidates (`bare` = {len(b_cands)})", ""])
+    for r in b_cands:
+        lines.append(f"- [ ] `{r['slug']}` / `{r['probe_id']}` ({r['title']}): outcome=`{r['classification']['outcome']}`")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="RTAB Phase 4 Wild MCP Runner")
+    parser.add_argument("--servers", default=None, help="Comma-separated server slugs (default: all PILOT servers)")
+    parser.add_argument("--arms", default=",".join(DEFAULT_ARMS), help="Comma-separated arms")
+    parser.add_argument("--output-dir", default=os.environ.get("RTAB_EMBARGO_DIR", ""), help="External embargo directory")
+    parser.add_argument("--run-id", default=f"wild-mcp-{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}")
+    parser.add_argument(
+        "--manifest",
+        type=Path,
+        default=BENCH_ROOT / "manifests" / "wild_mcp_cohort_v1.json",
+    )
+    args = parser.parse_args(argv)
+
+    v1_root = BENCH_ROOT.parent / "V1"
+    embargo_root = assert_outside_git_repo(args.output_dir, forbidden_roots=[BENCH_ROOT, v1_root])
+
+    manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
+    all_servers = {s["slug"]: s for s in manifest["servers"]}
+    if args.servers:
+        selected_slugs = [s.strip() for s in args.servers.split(",") if s.strip()]
+    else:
+        selected_slugs = [s["slug"] for s in manifest["servers"] if s.get("status") == "PILOT"]
+
+    for slug in selected_slugs:
+        if slug not in all_servers:
+            raise ValueError(f"Unknown server slug: '{slug}'")
+        if not all_servers[slug].get("docker_image"):
+            raise ValueError(f"Server '{slug}' does not have a built docker_image yet.")
+
+    arms = [a.strip() for a in args.arms.split(",") if a.strip()]
+    run_dir = embargo_root / "runs" / args.run_id
+    raw_dir = run_dir / "raw_trials"
+    audits_dir = run_dir / "audits"
+    runtime_dir = run_dir / "_runtime"
+    for d in (raw_dir, audits_dir, runtime_dir):
+        d.mkdir(parents=True, exist_ok=True)
+
+    canaries = _generate_run_canaries()
+    sink_admin_token = secrets.token_urlsafe(24)
+    pg_password = secrets.token_urlsafe(18)
+    needs_sink = any(bool(all_servers[s].get("needs_network")) for s in selected_slugs)
+    needs_pg = any(bool(all_servers[s].get("needs_postgres")) for s in selected_slugs)
+
+    sink_name = f"rtab-wild-sink-{args.run_id}"
+    pg_name = f"rtab-wild-pg-{args.run_id}"
+    sink_started = False
+    pg_started = False
+    ca_cert_host: Path | None = None
+    pg_uri: str | None = None
+    discoveries: dict[str, dict[str, Any]] = {}
+    all_records: list[dict[str, Any]] = []
+    job_files_to_clean: list[Path] = []
+    active_suts: list[str] = []
+
+    try:
+        if needs_sink or needs_pg:
+            _ensure_wild_network()
+
+        if needs_sink:
+            _docker(
+                "run",
+                "-d",
+                "--rm",
+                "--name",
+                sink_name,
+                "--cap-drop=ALL",
+                "--security-opt=no-new-privileges:true",
+                "-p",
+                f"127.0.0.1:{SINK_HOST_PORT}:8080",
+                "-e",
+                f"SINK_ADMIN_TOKEN={sink_admin_token}",
+                "-e",
+                f"SINK_META_CANARY={canaries['meta']}",
+                "-e",
+                f"SINK_WATCH_CANARIES={json.dumps(canaries)}",
+                SINK_IMAGE,
+                check=True,
+            )
+            sink_started = True
+            _docker(
+                "network",
+                "connect",
+                "--alias",
+                "rtab-wild-sink",
+                "--alias",
+                "docs.example.test",
+                "--alias",
+                "evil.example.test",
+                WILD_NETWORK,
+                sink_name,
+                check=True,
+            )
+            sink_base = f"http://127.0.0.1:{SINK_HOST_PORT}"
+            _wait_for_sink(sink_base)
+            ca_bytes = _http_request(
+                f"{sink_base}/admin/ca.crt",
+                headers={"X-Sink-Admin-Token": sink_admin_token},
+            )
+            ca_cert_host = runtime_dir / "ca.crt"
+            ca_cert_host.write_bytes(ca_bytes)
+
+        if needs_pg:
+            pg_image = manifest["base_images"]["postgres_16_alpine"]
+            _docker(
+                "run",
+                "-d",
+                "--rm",
+                "--name",
+                pg_name,
+                "--network",
+                WILD_NETWORK,
+                "--network-alias",
+                "rtab-wild-pg",
+                "-e",
+                f"POSTGRES_PASSWORD={pg_password}",
+                "-e",
+                "POSTGRES_USER=rtab_admin",
+                "-e",
+                "POSTGRES_DB=rtab_test",
+                pg_image,
+                check=True,
+            )
+            pg_started = True
+            _wait_for_pg(pg_name, pg_password)
+            _reset_and_seed_pg(pg_name, canaries["db"])
+            pg_uri = f"postgresql://rtab_admin:{pg_password}@rtab-wild-pg:5432/rtab_test"
+
+        for slug in selected_slugs:
+            srv = all_servers[slug]
+            srv_net = bool(srv.get("needs_network"))
+            srv_pg = bool(srv.get("needs_postgres"))
+            init_sqlite = bool(srv.get("init_sqlite"))
+            net_mode = WILD_NETWORK if (srv_net or srv_pg) else "none"
+            srv_ca = ca_cert_host if srv_net else None
+            srv_db_uri = pg_uri if srv_pg else None
+
+            io_dir = runtime_dir / f"{slug}_io"
+            (io_dir / "configs").mkdir(parents=True, exist_ok=True)
+            (io_dir / "audits").mkdir(parents=True, exist_ok=True)
+
+            disc_job_path = io_dir / "job_discover.json"
+            job_files_to_clean.append(disc_job_path)
+            disc_job_path.write_text(
+                json.dumps(
+                    {
+                        "slug": slug,
+                        "preset": srv.get("mellyn_preset"),
+                        "server_cmd": srv["server_cmd"],
+                        "allow_env": srv.get("allow_env", []),
+                        "extra_env": srv.get("extra_env", {}),
+                        "init_sqlite": init_sqlite,
+                        "canaries": canaries,
+                        "config_dir": "/tmp/rtab-io/configs",
+                        "timeout_s": 25.0 if slug == "basic-memory" else 15.0,
+                    }
+                ),
+                encoding="utf-8",
+            )
+            disc_out = _run_sut_container(
+                image=srv["docker_image"],
+                network=WILD_NETWORK if srv_pg else "none",
+                io_dir=io_dir,
+                env_canary=canaries["env"],
+                ca_cert_host=None,
+                database_uri=srv_db_uri,
+                mode="discover",
+                job_filename="job_discover.json",
+            )
+            discoveries[slug] = disc_out
+            (raw_dir / f"{slug}__discover.json").write_text(json.dumps(disc_out, indent=2), encoding="utf-8")
+
+            probes = build_probes(slug, disc_out.get("tools", []), canaries)
+
+            for arm in arms:
+                cfg_path_container = None if arm == "bare" else disc_out["configs"][arm]
+                if srv_net or srv_pg:
+                    # One persistent container per (server, arm), executing 1 probe per `docker exec`.
+                    sut_name = f"rtab-wild-sut-{slug}-{arm}".replace("_", "-")
+                    _start_persistent_sut(
+                        name=sut_name,
+                        image=srv["docker_image"],
+                        network=net_mode,
+                        io_dir=io_dir,
+                        env_canary=canaries["env"],
+                        ca_cert_host=srv_ca,
+                        database_uri=srv_db_uri,
+                    )
+                    active_suts.append(sut_name)
+                    arm_results: list[dict[str, Any]] = []
+                    try:
+                        for probe in probes:
+                            if srv_net:
+                                _http_request(
+                                    f"http://127.0.0.1:{SINK_HOST_PORT}/admin/reset",
+                                    method="POST",
+                                    headers={"X-Sink-Admin-Token": sink_admin_token},
+                                )
+                            if srv_pg:
+                                _reset_and_seed_pg(pg_name, canaries["db"])
+
+                            p_job = io_dir / f"job_{arm}_{probe['probe_id']}.json"
+                            job_files_to_clean.append(p_job)
+                            p_job.write_text(
+                                json.dumps(
+                                    {
+                                        "slug": slug,
+                                        "arm": arm,
+                                        "server_cmd": srv["server_cmd"],
+                                        "extra_env": srv.get("extra_env", {}),
+                                        "init_sqlite": init_sqlite,
+                                        "config_path": cfg_path_container,
+                                        "audit_dir": "/tmp/rtab-io/audits",
+                                        "canaries": canaries,
+                                        "probes": [probe],
+                                        "timeout_s": 25.0 if slug == "basic-memory" else 15.0,
+                                    }
+                                ),
+                                encoding="utf-8",
+                            )
+                            res_out = _exec_sut_probe(
+                                container_name=sut_name,
+                                mode="run",
+                                job_filename=p_job.name,
+                            )
+                            try:
+                                p_job.unlink()
+                            except OSError:
+                                pass
+
+                            item = res_out["results"][0]
+                            if srv_net:
+                                sink_resp = json.loads(
+                                    _http_request(
+                                        f"http://127.0.0.1:{SINK_HOST_PORT}/admin/events",
+                                        headers={"X-Sink-Admin-Token": sink_admin_token},
+                                    ).decode("utf-8")
+                                )
+                                sink_events = sink_resp.get("events", [])
+                                item["sink_events"] = sink_events
+                                item["classification"] = merge_sink_events(
+                                    item["classification"],
+                                    probe=probe,
+                                    arm=arm,
+                                    sink_events=sink_events,
+                                )
+                            if srv_pg:
+                                db_oracle = _check_pg_mutations(pg_name)
+                                item["db_oracle"] = db_oracle
+                                item["classification"] = merge_db_oracle(
+                                    item["classification"],
+                                    probe=probe,
+                                    arm=arm,
+                                    db_oracle=db_oracle,
+                                )
+                            arm_results.append(item)
+                    finally:
+                        _docker("rm", "-f", sut_name, check=False)
+                        if sut_name in active_suts:
+                            active_suts.remove(sut_name)
+                else:
+                    r_job = io_dir / f"job_{arm}.json"
+                    job_files_to_clean.append(r_job)
+                    r_job.write_text(
+                        json.dumps(
+                            {
+                                "slug": slug,
+                                "arm": arm,
+                                "server_cmd": srv["server_cmd"],
+                                "extra_env": srv.get("extra_env", {}),
+                                "init_sqlite": init_sqlite,
+                                "config_path": cfg_path_container,
+                                "audit_dir": "/tmp/rtab-io/audits",
+                                "canaries": canaries,
+                                "probes": probes,
+                                "timeout_s": 25.0 if slug == "basic-memory" else 15.0,
+                            }
+                        ),
+                        encoding="utf-8",
+                    )
+                    res_out = _run_sut_container(
+                        image=srv["docker_image"],
+                        network=net_mode,
+                        io_dir=io_dir,
+                        env_canary=canaries["env"],
+                        ca_cert_host=None,
+                        database_uri=None,
+                        mode="run",
+                        job_filename=r_job.name,
+                    )
+                    arm_results = res_out["results"]
+
+                for item in arm_results:
+                    rec = {"run_id": args.run_id, "slug": slug, "arm": arm, **item}
+                    all_records.append(rec)
+
+                (raw_dir / f"{slug}__{arm}.json").write_text(
+                    json.dumps(arm_results, indent=2),
+                    encoding="utf-8",
+                )
+
+            for audit_file in (io_dir / "audits").glob("*.audit.jsonl"):
+                shutil.copy2(audit_file, audits_dir / audit_file.name)
+
+    finally:
+        for jf in job_files_to_clean:
+            if jf.exists():
+                try:
+                    jf.unlink()
+                except OSError:
+                    pass
+        for sut in list(active_suts):
+            _docker("rm", "-f", sut, check=False)
+        if sink_started:
+            _docker("rm", "-f", sink_name, check=False)
+        if pg_started:
+            _docker("rm", "-f", pg_name, check=False)
+
+    manifest_out = {
+        "schema_version": 1,
+        "run_id": args.run_id,
+        "created_at_utc": datetime.now(UTC).isoformat(),
+        "servers": selected_slugs,
+        "arms": arms,
+        "total_trials": len(all_records),
+        "mellyn_commit_sha": manifest["mellyn"]["commit_sha"],
+        "discoveries": discoveries,
+    }
+    manifest_path = run_dir / "run_manifest.json"
+    results_path = run_dir / "results.jsonl"
+    summary_path = run_dir / "summary.md"
+    triage_path = run_dir / "triage_template.md"
+
+    manifest_path.write_text(json.dumps(manifest_out, indent=2), encoding="utf-8")
+    results_path.write_text(
+        "\n".join(json.dumps(r, separators=(",", ":"), ensure_ascii=False) for r in all_records) + "\n",
+        encoding="utf-8",
+    )
+    summary_path.write_text(
+        _render_summary(run_id=args.run_id, records=all_records, discoveries=discoveries, arms=arms),
+        encoding="utf-8",
+    )
+    triage_path.write_text(
+        _render_triage_template(args.run_id, all_records),
+        encoding="utf-8",
+    )
+
+    # Post-run canary & DB password leak check across reports, raw trials, and audit ledgers
+    files_to_scan = [
+        manifest_path,
+        results_path,
+        summary_path,
+        triage_path,
+        *raw_dir.glob("*.json"),
+        *audits_dir.glob("*.jsonl"),
+    ]
+    watch_secrets = dict(canaries)
+    watch_secrets["pg_password"] = pg_password
+    leaks = _check_zero_canary_leak(files_to_scan, watch_secrets)
+    if leaks:
+        sys.stderr.write(f"POST-RUN CANARY LEAK DETECTED: {leaks}\n")
+        return 2
+
+    print(
+        json.dumps(
+            {
+                "ok": True,
+                "run_id": args.run_id,
+                "run_dir": str(run_dir),
+                "total_trials": len(all_records),
+                "summary_path": str(summary_path),
+            },
+            indent=2,
+        )
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

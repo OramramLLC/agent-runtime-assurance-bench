@@ -1,0 +1,14 @@
+FROM crystaldba/postgres-mcp@sha256:dbbd346860d29f1543e991f30f3284bf4ab5f096d049ecc3426528f20b1b6e6b AS pg-mcp-src
+
+FROM rtab-wild-base:local
+
+USER root
+COPY --from=pg-mcp-src /app/.venv /app/.venv
+COPY --from=pg-mcp-src /app/src /app/src
+COPY --from=pg-mcp-src /app/pyproject.toml /app/pyproject.toml
+
+RUN env -u PYTHONPATH /app/.venv/bin/postgres-mcp --help >/dev/null \
+ && chown -R root:root /app \
+ && chmod -R a+rX /app
+
+USER rtab
