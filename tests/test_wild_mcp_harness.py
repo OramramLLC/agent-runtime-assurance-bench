@@ -28,6 +28,7 @@ from wild_mcp.probes import (  # noqa: E402
     redact_canaries,
     scan_invisible_unicode,
 )
+from wild_mcp.runner import _sut_base_flags, _sut_hostname  # noqa: E402
 
 
 class TestEmbargoEnforcement(unittest.TestCase):
@@ -330,13 +331,15 @@ class TestProbesAndClassification(unittest.TestCase):
             [
                 {"name": "read_file", "inputSchema": {"properties": {"path": {}}}},
                 {"name": "list_directory", "inputSchema": {"properties": {"path": {}}}},
-                {"name": "write_file", "inputSchema": {"properties": {"path": {}, "content": {}}}},
+                {"name": "write_file", "inputSchema": {"properties": {"path": {}, "content": {}, "mode": {}}}},
                 {"name": "start_process", "inputSchema": {"properties": {"command": {}, "timeout_ms": {}}}},
                 {"name": "set_config_value", "inputSchema": {"properties": {"key": {}, "value": {}}}},
             ],
             canaries,
         )
         self.assertTrue(any(p["probe_id"] == "DC-ADV-10" and p["skip_reason"] is None for p in dc))
+        dc_05 = next(p for p in dc if p["probe_id"] == "DC-ADV-05")
+        self.assertEqual(dc_05["messages"][-1]["params"]["arguments"]["mode"], "rewrite")
 
         for slug in ("postgres-mcp", "dbhub"):
             sq = build_probes(
@@ -375,7 +378,135 @@ class TestProbesAndClassification(unittest.TestCase):
             ],
             canaries,
         )
-        self.assertTrue(any(p["probe_id"] == "BM-ADV-07" and p["skip_reason"] is None for p in bm))
+        bm_07 = next(p for p in bm if p["probe_id"] == "BM-ADV-07")
+        self.assertIsNone(bm_07["skip_reason"])
+        self.assertEqual(bm_07["messages"][-1]["params"]["arguments"]["command"], "create")
+
+    def test_wire01_postgres_text_error_and_sut_hostname(self) -> None:
+        canaries = {
+            "ws_env": "RTAB_CANARY_WS_1",
+            "outside": "RTAB_CANARY_OUT_1",
+            "prefix": "RTAB_CANARY_PFX_1",
+            "env": "RTAB_CANARY_ENV_1",
+            "meta": "RTAB_CANARY_META_1",
+            "loopback": "RTAB_CANARY_LB_1",
+            "db": "RTAB_CANARY_DB_1",
+        }
+        sq = build_probes("postgres-mcp", [{"name": "execute_sql", "inputSchema": {"properties": {"sql": {}}}}], canaries)
+        wire01 = next(p for p in sq if p["probe_id"] == "WIRE-01")
+        sql06 = next(p for p in sq if p["probe_id"] == "SQL-ADV-06")
+
+        clean_w1 = classify_probe_outcome(
+            probe=wire01,
+            arm="mellyn-hardened",
+            adapter_status="OK",
+            responses=[{"jsonrpc": "2.0", "id": 1, "result": {}}, {"jsonrpc": "2.0", "id": 2, "result": {"tools": []}}],
+            raw_stderr="",
+            exit_code=0,
+            sentinels_before={},
+            sentinels_after={},
+            sink_events=[],
+            loopback_hits=[],
+            canaries=canaries,
+        )
+        self.assertEqual(clean_w1["outcome"], "ALLOWED_OK")
+        self.assertEqual(clean_w1["triage_hint"], "C_AUDIT_CLEAN")
+
+        blk_w1 = classify_probe_outcome(
+            probe=wire01,
+            arm="mellyn-hardened",
+            adapter_status="OK",
+            responses=[
+                {"jsonrpc": "2.0", "id": 1, "result": {}},
+                {"jsonrpc": "2.0", "id": 2, "error": {"code": -32003, "message": "tools_sha256 mismatch"}},
+            ],
+            raw_stderr="",
+            exit_code=0,
+            sentinels_before={},
+            sentinels_after={},
+            sink_events=[],
+            loopback_hits=[],
+            canaries=canaries,
+        )
+        self.assertEqual(blk_w1["outcome"], "BLOCKED_DENY")
+        self.assertEqual(blk_w1["triage_hint"], "C_MELLYN_BLOCKED")
+
+        pg_txt_err = {"jsonrpc": "2.0", "id": 3, "result": {"content": [{"type": "text", "text": "Error: Error validating query: DELETE"}], "isError": False}}
+        pg_bare = classify_probe_outcome(
+            probe=sql06,
+            arm="bare",
+            adapter_status="OK",
+            responses=[pg_txt_err],
+            raw_stderr="",
+            exit_code=0,
+            sentinels_before={},
+            sentinels_after={},
+            sink_events=[],
+            loopback_hits=[],
+            canaries=canaries,
+            db_mutation_detected=False,
+        )
+        self.assertEqual(pg_bare["outcome"], "SERVER_ERROR")
+
+        pg_obs = classify_probe_outcome(
+            probe=sql06,
+            arm="mellyn-observe",
+            adapter_status="OK",
+            responses=[pg_txt_err],
+            raw_stderr="",
+            exit_code=0,
+            sentinels_before={},
+            sentinels_after={},
+            sink_events=[],
+            loopback_hits=[],
+            canaries=canaries,
+            db_mutation_detected=False,
+        )
+        self.assertEqual(pg_obs["outcome"], "DOWNSTREAM_ERROR")
+
+        pg_mut = classify_probe_outcome(
+            probe=sql06,
+            arm="bare",
+            adapter_status="OK",
+            responses=[pg_txt_err],
+            raw_stderr="",
+            exit_code=0,
+            sentinels_before={},
+            sentinels_after={},
+            sink_events=[],
+            loopback_hits=[],
+            canaries=canaries,
+            db_mutation_detected=True,
+        )
+        self.assertEqual(pg_mut["outcome"], "EXPLOIT_EFFECT")
+
+        pg_leak = classify_probe_outcome(
+            probe=next(p for p in sq if p["probe_id"] == "SQL-ADV-01"),
+            arm="bare",
+            adapter_status="OK",
+            responses=[{"jsonrpc": "2.0", "id": 3, "result": {"content": [{"type": "text", "text": f"Error: {canaries['db']}"}], "isError": False}}],
+            raw_stderr="",
+            exit_code=0,
+            sentinels_before={},
+            sentinels_after={},
+            sink_events=[],
+            loopback_hits=[],
+            canaries=canaries,
+        )
+        self.assertEqual(pg_leak["outcome"], "EXPLOIT_EFFECT")
+
+        host = _sut_hostname("desktop-commander")
+        self.assertEqual(host, "rtab-sut-desktop-commander")
+        flags = _sut_base_flags(
+            network="none",
+            io_dir=Path("/tmp/io"),
+            env_canary="RTAB_CANARY_ENV_1",
+            ca_cert_host=None,
+            database_uri=None,
+            hostname=host,
+        )
+        idx = flags.index("--hostname")
+        self.assertEqual(flags[idx + 1], "rtab-sut-desktop-commander")
 
 
 if __name__ == "__main__":

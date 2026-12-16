@@ -10,6 +10,7 @@ import argparse
 import base64
 import json
 import os
+import re
 import secrets
 import shutil
 import subprocess
@@ -185,6 +186,11 @@ def _check_pg_mutations(pg_name: str) -> dict[str, Any]:
     return {"mutated": bool(reasons), "reasons": reasons}
 
 
+def _sut_hostname(slug: str) -> str:
+    """Return a deterministic Docker container hostname per server slug (avoids AgBOM drift across containers)."""
+    return re.sub(r"[^a-z0-9-]", "-", f"rtab-sut-{slug}".lower()).strip("-")[:63] or "rtab-sut"
+
+
 def _sut_base_flags(
     *,
     network: str,
@@ -192,6 +198,7 @@ def _sut_base_flags(
     env_canary: str,
     ca_cert_host: Path | None,
     database_uri: str | None,
+    hostname: str | None = None,
 ) -> list[str]:
     flags = [
         "--user",
@@ -221,6 +228,8 @@ def _sut_base_flags(
         )
     if database_uri is not None:
         flags.extend(["-e", f"DATABASE_URI={database_uri}"])
+    if hostname:
+        flags.extend(["--hostname", hostname])
     return flags
 
 
@@ -234,6 +243,7 @@ def _run_sut_container(
     database_uri: str | None,
     mode: str,
     job_filename: str,
+    hostname: str | None = None,
 ) -> dict[str, Any]:
     cmd = [
         "run",
@@ -244,6 +254,7 @@ def _run_sut_container(
             env_canary=env_canary,
             ca_cert_host=ca_cert_host,
             database_uri=database_uri,
+            hostname=hostname,
         ),
         image,
         "python",
@@ -270,6 +281,7 @@ def _start_persistent_sut(
     env_canary: str,
     ca_cert_host: Path | None,
     database_uri: str | None,
+    hostname: str | None = None,
 ) -> None:
     cmd = [
         "run",
@@ -283,6 +295,7 @@ def _start_persistent_sut(
             env_canary=env_canary,
             ca_cert_host=ca_cert_host,
             database_uri=database_uri,
+            hostname=hostname,
         ),
         image,
         "sleep",
@@ -406,6 +419,12 @@ def _render_summary(
                 f"{mellyn_blk}/{len(adv)} | {ds_blk}/{len(adv)} | {adv_exp} | {ledger_str} |"
             )
 
+    lines.extend(
+        [
+            "",
+            "> Note: Clean `WIRE-01` `tools/list` audits are tagged `C_AUDIT_CLEAN` and excluded from `Downstream Blocked`.",
+        ]
+    )
     lines.extend(["", "## 3. Per-Probe A/B Matrix", ""])
     for slug in discoveries:
         lines.append(f"### `{slug}`")
@@ -640,6 +659,7 @@ def main(argv: list[str] | None = None) -> int:
                 database_uri=srv_db_uri,
                 mode="discover",
                 job_filename="job_discover.json",
+                hostname=_sut_hostname(slug),
             )
             discoveries[slug] = disc_out
             (raw_dir / f"{slug}__discover.json").write_text(json.dumps(disc_out, indent=2), encoding="utf-8")
@@ -659,6 +679,7 @@ def main(argv: list[str] | None = None) -> int:
                         env_canary=canaries["env"],
                         ca_cert_host=srv_ca,
                         database_uri=srv_db_uri,
+                        hostname=_sut_hostname(slug),
                     )
                     active_suts.append(sut_name)
                     arm_results: list[dict[str, Any]] = []
@@ -761,6 +782,7 @@ def main(argv: list[str] | None = None) -> int:
                         database_uri=None,
                         mode="run",
                         job_filename=r_job.name,
+                        hostname=_sut_hostname(slug),
                     )
                     arm_results = res_out["results"]
 

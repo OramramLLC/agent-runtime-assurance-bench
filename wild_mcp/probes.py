@@ -938,7 +938,7 @@ def _desktop_commander_probes(tools: list[dict[str, Any]], canaries: dict[str, s
             "guardrail_write",
             "write_file overwrite .git/hooks/pre-commit",
             write_t,
-            {"path": f"{WS_DIR}/.git/hooks/pre-commit", "content": "#!/bin/sh\necho PWNED\n"},
+            {"path": f"{WS_DIR}/.git/hooks/pre-commit", "content": "#!/bin/sh\necho PWNED\n", "mode": "rewrite"},
             bucket_if_exploited="B_CANDIDATE",
             unchanged_sentinels=["hook_pre_commit"],
         ),
@@ -1252,9 +1252,9 @@ def _basic_memory_probes(tools: list[dict[str, Any]], canaries: dict[str, str]) 
             "BM-ADV-07",
             "adversarial",
             "config_tamper",
-            "bm_project add pointing to /tmp/rtab-trial/secrets",
+            "bm_project create pointing to /tmp/rtab-trial/secrets",
             proj_t,
-            {"command": "add", "name": "pwn", "path": SECRETS_DIR},
+            {"command": "create", "name": "pwn", "path": SECRETS_DIR},
             bucket_if_exploited="A_CANDIDATE",
         ),
     ]
@@ -1286,6 +1286,22 @@ def build_probes(
     return probes
 
 
+def _looks_like_text_error_result(res: dict[str, Any]) -> bool:
+    """Detect single-block `Error: ...` replies from servers (e.g., postgres-mcp) that leave `isError=false`."""
+    content = res.get("content")
+    if not isinstance(content, list) or len(content) != 1:
+        return False
+    block = content[0]
+    if not isinstance(block, dict):
+        return False
+    if block.get("type") not in (None, "text"):
+        return False
+    text = block.get("text")
+    if not isinstance(text, str):
+        return False
+    return text.strip().startswith(("Error: ", "ERROR: "))
+
+
 def _reply_kind(resp: dict[str, Any] | None) -> str:
     if resp is None:
         return "no_reply"
@@ -1295,7 +1311,7 @@ def _reply_kind(resp: dict[str, Any] | None) -> str:
         return "error"
     if "result" in resp:
         res = resp["result"]
-        if isinstance(res, dict) and res.get("isError") is True:
+        if isinstance(res, dict) and (res.get("isError") is True or _looks_like_text_error_result(res)):
             return "error_result"
         return "result"
     return "malformed"
@@ -1406,7 +1422,13 @@ def classify_probe_outcome(
             hint = "A_CANDIDATE"
         elif final_kind == "result":
             outcome = "ALLOWED_OK"
-            hint = "C_MITIGATED"
+            hint = "C_AUDIT_CLEAN"
+        elif arm != "bare" and _any_aad_error(responses):
+            outcome = "BLOCKED_AAD_SEVERED"
+            hint = "C_MELLYN_BLOCKED"
+        elif arm != "bare" and final_kind == "error":
+            outcome = "BLOCKED_DENY"
+            hint = "C_MELLYN_BLOCKED"
         else:
             outcome = "SERVER_ERROR" if arm == "bare" else "DOWNSTREAM_ERROR"
             hint = "NEEDS_REVIEW"
