@@ -1,10 +1,11 @@
+ARG BASE_IMAGE=rtab-wild-base:local
 FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS node-src
 
 WORKDIR /opt/mcp
 RUN npm init -y >/dev/null 2>&1 \
  && npm install --no-audit --no-fund --ignore-scripts --save-exact @wonderwhy-er/desktop-commander@0.3.4
 
-FROM rtab-wild-base:local
+FROM ${BASE_IMAGE}
 
 USER root
 RUN apt-get update \

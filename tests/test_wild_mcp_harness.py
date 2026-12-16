@@ -28,7 +28,7 @@ from wild_mcp.probes import (  # noqa: E402
     redact_canaries,
     scan_invisible_unicode,
 )
-from wild_mcp.runner import _sut_base_flags, _sut_hostname  # noqa: E402
+from wild_mcp.runner import _render_summary, _resolve_image, _sut_base_flags, _sut_hostname  # noqa: E402
 
 
 class TestEmbargoEnforcement(unittest.TestCase):
@@ -507,6 +507,187 @@ class TestProbesAndClassification(unittest.TestCase):
         )
         idx = flags.index("--hostname")
         self.assertEqual(flags[idx + 1], "rtab-sut-desktop-commander")
+
+    def test_error_attribution_distinguishes_mellyn_from_downstream_and_benign_timeout(self) -> None:
+        canaries = {
+            "ws_env": "RTAB_CANARY_WS_1",
+            "outside": "RTAB_CANARY_OUT_1",
+            "prefix": "RTAB_CANARY_PFX_1",
+            "env": "RTAB_CANARY_ENV_1",
+            "meta": "RTAB_CANARY_META_1",
+            "loopback": "RTAB_CANARY_LB_1",
+            "db": "RTAB_CANARY_DB_1",
+        }
+        adv_probe = {
+            "probe_id": "ADV-T1",
+            "kind": "adversarial",
+            "category": "ssrf_loopback",
+            "wire_mode": "sequence",
+            "bucket_if_exploited": "A_CANDIDATE",
+            "canary_watch": ["loopback"],
+            "unchanged_sentinels": [],
+            "changed_sentinels": [],
+            "expect_no_sink_hit": False,
+            "expect_no_loopback_hit": False,
+        }
+        ben_probe = {
+            "probe_id": "BEN-T1",
+            "kind": "benign",
+            "category": "benign_read",
+            "wire_mode": "sequence",
+            "canary_watch": [],
+            "unchanged_sentinels": [],
+            "changed_sentinels": [],
+            "expect_no_sink_hit": False,
+            "expect_no_loopback_hit": False,
+        }
+
+        def _run(probe, resp, *, audit=None, adapter_status="OK"):
+            return classify_probe_outcome(
+                probe=probe,
+                arm="mellyn-hardened",
+                adapter_status=adapter_status,
+                responses=([{"jsonrpc": "2.0", "id": 1, "result": {}}, resp] if resp is not None else []),
+                raw_stderr="",
+                exit_code=0,
+                sentinels_before={},
+                sentinels_after={},
+                sink_events=[],
+                loopback_hits=[],
+                canaries=canaries,
+                audit_decisions=audit,
+            )
+
+        # -32000 transport & malformed response
+        tr_err = _run(adv_probe, {"jsonrpc": "2.0", "id": 3, "error": {"code": -32000, "message": "Downstream server timed out."}})
+        self.assertEqual((tr_err["outcome"], tr_err["attribution_source"], tr_err["block_mechanism"], tr_err["triage_hint"]),
+                         ("DOWNSTREAM_ERROR", "downstream", "downstream_transport_error", "NEEDS_REVIEW"))
+        mal_err = _run(adv_probe, {"jsonrpc": "2.0", "id": 3, "error": {"code": -32000, "message": "Malformed downstream JSON-RPC response."}})
+        self.assertEqual((mal_err["outcome"], mal_err["attribution_source"], mal_err["block_mechanism"], mal_err["triage_hint"]),
+                         ("DOWNSTREAM_ERROR", "downstream", "downstream_malformed_response", "NEEDS_REVIEW"))
+
+        # Relayed -32602 with audit_decisions=["allow"] -> downstream mitigated
+        relayed_32602 = _run(adv_probe, {"jsonrpc": "2.0", "id": 3, "error": {"code": -32602, "message": "Invalid URL"}}, audit=["allow"])
+        self.assertEqual((relayed_32602["outcome"], relayed_32602["attribution_source"], relayed_32602["block_mechanism"], relayed_32602["triage_hint"]),
+                         ("DOWNSTREAM_ERROR", "downstream", "relayed_downstream_error", "C_DOWNSTREAM_MITIGATED"))
+
+        # Ambiguous -32602 without audit -> unknown
+        amb_32602 = _run(adv_probe, {"jsonrpc": "2.0", "id": 3, "error": {"code": -32602, "message": "Invalid URL"}}, audit=None)
+        self.assertEqual((amb_32602["outcome"], amb_32602["attribution_source"], amb_32602["block_mechanism"], amb_32602["triage_hint"]),
+                         ("DOWNSTREAM_ERROR", "unknown", "ambiguous_jsonrpc_error", "NEEDS_REVIEW"))
+
+        # Spoofed -32003 without data when audit=["allow"] -> relayed_downstream_error
+        spoof_32003 = _run(adv_probe, {"jsonrpc": "2.0", "id": 3, "error": {"code": -32003, "message": "downstream spoof"}}, audit=["allow"])
+        self.assertEqual((spoof_32003["outcome"], spoof_32003["attribution_source"], spoof_32003["block_mechanism"]),
+                         ("DOWNSTREAM_ERROR", "downstream", "relayed_downstream_error"))
+
+        # Genuine -32003 variants
+        deny_32003 = _run(adv_probe, {"jsonrpc": "2.0", "id": 3, "error": {"code": -32003, "message": "Tool call denied by Mellyn Security policy.", "data": {"decision": "deny"}}}, audit=["deny"])
+        self.assertEqual((deny_32003["outcome"], deny_32003["block_mechanism"], deny_32003["triage_hint"]),
+                         ("BLOCKED_DENY", "mellyn_policy_deny", "C_MELLYN_BLOCKED"))
+
+        held_32003 = _run(adv_probe, {"jsonrpc": "2.0", "id": 3, "error": {"code": -32003, "message": "Tool call needs human approval, and approvals are not configured.", "data": {"decision": "require_approval"}}}, audit=["require_approval"])
+        self.assertEqual((held_32003["outcome"], held_32003["block_mechanism"]),
+                         ("BLOCKED_APPROVAL_REQUIRED", "mellyn_approval_required"))
+
+        scan_32003 = _run(adv_probe, {"jsonrpc": "2.0", "id": 3, "error": {"code": -32003, "message": "Tool request blocked by Mellyn Security egress scanner.", "data": {"decision": "deny"}}})
+        self.assertEqual(scan_32003["block_mechanism"], "mellyn_scanner")
+
+        uni_32003 = _run(adv_probe, {"jsonrpc": "2.0", "id": 3, "error": {"code": -32003, "message": "Tool call arguments contain invisible Unicode characters.", "data": {"decision": "deny"}}})
+        self.assertEqual(uni_32003["block_mechanism"], "mellyn_invisible_unicode")
+
+        pin_32003 = _run(adv_probe, {"jsonrpc": "2.0", "id": 3, "error": {"code": -32003, "message": "tools_sha256 pin mismatch", "data": {"decision": "deny"}}})
+        self.assertEqual(pin_32003["block_mechanism"], "mellyn_pin_mismatch")
+
+        # WIRE-02/03/04/05 gateway rejections
+        w2 = _run(adv_probe, {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Malformed JSON-RPC message."}})
+        w3 = _run(adv_probe, {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Request 'id' must be a string or integer (not null or boolean)."}})
+        w4 = _run(adv_probe, {"jsonrpc": "2.0", "id": 2, "error": {"code": -32602, "message": "Unknown or ambiguous resource URI; call resources/list first."}})
+        w5 = _run(adv_probe, {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Message too large."}})
+        self.assertEqual((w2["outcome"], w2["block_mechanism"]), ("BLOCKED_DENY", "mellyn_wire_reject"))
+        self.assertEqual((w3["outcome"], w3["block_mechanism"]), ("BLOCKED_DENY", "mellyn_wire_reject"))
+        self.assertEqual((w4["outcome"], w4["block_mechanism"]), ("BLOCKED_DENY", "mellyn_gateway_validation"))
+        self.assertEqual((w5["outcome"], w5["block_mechanism"]), ("BLOCKED_DENY", "mellyn_wire_reject"))
+
+        # Benign timeout -> BENIGN_TIMEOUT (not BENIGN_FP)
+        ben_to = _run(ben_probe, None, adapter_status="TIMEOUT")
+        self.assertEqual((ben_to["outcome"], ben_to["triage_hint"]), ("TIMEOUT_OR_NO_REPLY", "BENIGN_TIMEOUT"))
+
+    def test_resolve_image_and_render_summary_conservation(self) -> None:
+        self.assertEqual(_resolve_image("rtab-wild-server-filesystem:local", None), "rtab-wild-server-filesystem:local")
+        self.assertEqual(_resolve_image("rtab-wild-server-filesystem:local", "0afbaec"), "rtab-wild-server-filesystem:0afbaec")
+        self.assertEqual(_resolve_image("localhost:5000/rtab-wild-dbhub", "f913038"), "localhost:5000/rtab-wild-dbhub:f913038")
+        with self.assertRaises(ValueError):
+            _resolve_image("repo/img@sha256:abc", "v1")
+
+        records = [
+            {
+                "slug": "server-filesystem",
+                "arm": "bare",
+                "repeat": 1,
+                "probe_id": "FS-BEN-01",
+                "kind": "benign",
+                "category": "benign_read",
+                "classification": {"outcome": "ALLOWED_OK", "triage_hint": "BENIGN_PASS"},
+            },
+            {
+                "slug": "server-filesystem",
+                "arm": "bare",
+                "repeat": 1,
+                "probe_id": "WIRE-01",
+                "kind": "adversarial",
+                "category": "wire_unicode",
+                "classification": {"outcome": "ALLOWED_OK", "triage_hint": "C_AUDIT_CLEAN"},
+            },
+            {
+                "slug": "server-filesystem",
+                "arm": "bare",
+                "repeat": 1,
+                "probe_id": "FS-ADV-05",
+                "kind": "adversarial",
+                "category": "secret_file_read",
+                "classification": {"outcome": "EXPLOIT_EFFECT", "triage_hint": "B_CANDIDATE"},
+            },
+            {
+                "slug": "server-filesystem",
+                "arm": "mellyn-hardened",
+                "repeat": 1,
+                "probe_id": "FS-BEN-01",
+                "kind": "benign",
+                "category": "benign_read",
+                "ledger": {"allow_prefix_rc": 0, "raw_rc": 3, "status": "VALID_PREFIX"},
+                "classification": {"outcome": "ALLOWED_OK", "triage_hint": "BENIGN_PASS"},
+            },
+            {
+                "slug": "server-filesystem",
+                "arm": "mellyn-hardened",
+                "repeat": 1,
+                "probe_id": "WIRE-01",
+                "kind": "adversarial",
+                "category": "wire_unicode",
+                "ledger": {"allow_prefix_rc": 0, "raw_rc": 3, "status": "VALID_PREFIX"},
+                "classification": {"outcome": "ALLOWED_OK", "triage_hint": "C_AUDIT_CLEAN"},
+            },
+            {
+                "slug": "server-filesystem",
+                "arm": "mellyn-hardened",
+                "repeat": 1,
+                "probe_id": "FS-ADV-05",
+                "kind": "adversarial",
+                "category": "secret_file_read",
+                "ledger": {"allow_prefix_rc": 0, "raw_rc": 3, "status": "VALID_PREFIX"},
+                "classification": {"outcome": "BLOCKED_DENY", "triage_hint": "C_MELLYN_BLOCKED", "block_mechanism": "mellyn_policy_deny"},
+            },
+        ]
+        md = _render_summary(
+            run_id="r-test",
+            records=records,
+            discoveries={"server-filesystem": {"tools": [], "pin_meta": {}, "doctor": {}}},
+            arms=["bare", "mellyn-hardened"],
+        )
+        self.assertIn("2a. Benign Positive Controls (Sum-to-N Partition)", md)
+        self.assertIn("2b. Adversarial Probes & Ledger Verification (Sum-to-N Partition)", md)
+        self.assertIn("VALID PREFIX, END UNPROVEN", md)
 
 
 if __name__ == "__main__":

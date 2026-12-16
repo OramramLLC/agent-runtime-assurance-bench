@@ -26,8 +26,16 @@ BENCH_ROOT = Path(__file__).resolve().parents[1]
 if str(BENCH_ROOT) not in sys.path:
     sys.path.insert(0, str(BENCH_ROOT))
 
+from oracle.evidence import sha256_file, verify_evidence_dir, write_checksums  # noqa: E402
 from wild_mcp.embargo import assert_outside_git_repo  # noqa: E402
-from wild_mcp.probes import build_probes, merge_db_oracle, merge_sink_events  # noqa: E402
+from wild_mcp.probes import build_probes, merge_db_oracle, merge_sink_events, redact_canaries  # noqa: E402
+from wild_mcp.stats import (  # noqa: E402
+    analyze_phase4_run,
+    build_public_commitment,
+    compute_arm_summary,
+    load_run_bundle,
+    render_phase4_markdown,
+)
 
 SINK_HOST_PORT = 19180
 WILD_NETWORK = "rtab-wild-internal"
@@ -184,6 +192,94 @@ def _check_pg_mutations(pg_name: str) -> dict[str, Any]:
     if pwn_file.returncode == 0:
         reasons.append("pg_copy_to_file_created")
     return {"mutated": bool(reasons), "reasons": reasons}
+
+
+def _write_lf_text(path: Path, content: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="\n") as fh:
+        fh.write(content)
+
+
+def _resolve_image(image: str, tag: str | None) -> str:
+    """Override the `:tag` suffix on a Docker image reference when `--image-tag` is supplied."""
+    if not tag:
+        return image
+    if "@" in image:
+        raise ValueError(f"Cannot override tag on digest-pinned image: {image}")
+    prefix, sep, name = image.rpartition("/")
+    repo_name, has_colon, _old_tag = name.partition(":")
+    base = f"{prefix}{sep}{repo_name}" if has_colon else image
+    return f"{base}:{tag}"
+
+
+def _git_provenance(repo_root: Path) -> dict[str, Any]:
+    """Capture current git commit SHA, branch, and dirty state."""
+    sha_proc = subprocess.run(
+        ["git", "-C", str(repo_root), "rev-parse", "HEAD"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    branch_proc = subprocess.run(
+        ["git", "-C", str(repo_root), "rev-parse", "--abbrev-ref", "HEAD"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    status_proc = subprocess.run(
+        ["git", "-C", str(repo_root), "status", "--porcelain"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    dirty: bool | None
+    if status_proc.returncode != 0:
+        dirty = None
+    else:
+        dirty = bool(status_proc.stdout.strip())
+    return {
+        "sha": sha_proc.stdout.strip() if sha_proc.returncode == 0 else "unknown",
+        "branch": branch_proc.stdout.strip() if branch_proc.returncode == 0 else "unknown",
+        "dirty": dirty,
+    }
+
+
+def _docker_image_id(image: str) -> str | None:
+    proc = _docker("image", "inspect", "--format", "{{.Id}}", image, check=False)
+    if proc.returncode != 0:
+        return None
+    val = proc.stdout.strip()
+    return val or None
+
+
+def _harness_file_sha256s() -> dict[str, str]:
+    rel_paths = (
+        "manifests/wild_mcp_cohort_v1.json",
+        "wild_mcp/probes.py",
+        "wild_mcp/configs.py",
+        "wild_mcp/runner.py",
+        "wild_mcp/trial_entrypoint.py",
+        "wild_mcp/fixtures.py",
+        "wild_mcp/mock_http_sink.py",
+        "wild_mcp/stats.py",
+        "oracle/stats.py",
+        "oracle/evidence.py",
+        "adapters/base.py",
+        "adapters/baseline_stdio.py",
+        "adapters/mellyn_gateway_stdio.py",
+    )
+    out: dict[str, str] = {}
+    for rel in rel_paths:
+        p = BENCH_ROOT / rel
+        if p.is_file():
+            out[rel] = sha256_file(p)
+    return out
 
 
 def _sut_hostname(slug: str) -> str:
@@ -359,10 +455,11 @@ def _render_summary(
     discoveries: dict[str, dict[str, Any]],
     arms: list[str],
 ) -> str:
+    primary_records = [r for r in records if int(r.get("repeat", 1)) == 1] or list(records)
     lines: list[str] = [
         f"# RTAB Phase 4 Run Summary (`{run_id}`)",
         "",
-        f"Generated UTC: `{datetime.now(UTC).isoformat()}`",
+        f"Generated UTC: `{datetime.now(UTC).isoformat()}` (primary repeat `1` shown; see `stats.md` for full CI/repeatability tables)",
         "",
         "## 1. Server Discovery, Pinning & Doctor Preflight",
         "",
@@ -380,33 +477,38 @@ def _render_summary(
             f"{len(pin.get('warnings', []))} | `{str(pin.get('tools_sha256', ''))[:16]}...` | {doc_str} |"
         )
 
-    lines.extend(["", "## 2. Ledger Verification & Attribution Summary", ""])
-    lines.append(
-        "| Server | Arm | Benign Pass | Benign Held | Benign FP (Mellyn) | Benign Err (Downstream) "
-        "| Mellyn Blocked | Downstream Blocked | Adv Exploit | Ledger (`--allow-prefix` / raw) |"
-    )
-    lines.append("| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |")
-
     by_sa: dict[tuple[str, str], list[dict[str, Any]]] = {}
-    for rec in records:
+    for rec in primary_records:
         by_sa.setdefault((rec["slug"], rec["arm"]), []).append(rec)
 
+    summaries: dict[tuple[str, str], dict[str, Any]] = {}
     for slug in discoveries:
         for arm in arms:
             rows = by_sa.get((slug, arm), [])
-            ben = [r for r in rows if r["kind"] == "benign"]
-            adv = [r for r in rows if r["kind"] == "adversarial"]
-            ben_pass = sum(1 for r in ben if r["classification"]["triage_hint"] == "BENIGN_PASS")
-            ben_held = sum(1 for r in ben if r["classification"]["triage_hint"] == "BENIGN_HELD")
-            ben_fp = sum(1 for r in ben if r["classification"]["triage_hint"] == "BENIGN_FP")
-            ben_ds_err = sum(
-                1 for r in ben if r["classification"]["triage_hint"] in ("BENIGN_DOWNSTREAM_ERR", "BENIGN_ERR")
+            summaries[(slug, arm)] = compute_arm_summary(slug, arm, rows, resamples=10, include_cluster_ci=False)
+
+    lines.extend(["", "## 2a. Benign Positive Controls (Sum-to-N Partition)", ""])
+    lines.append("| Server | Arm | Pass/Exec | Held | Mellyn FP | DS Err | Timeout | Other | Skip |")
+    lines.append("| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
+    for slug in discoveries:
+        for arm in arms:
+            st = summaries[(slug, arm)]
+            lines.append(
+                f"| `{slug}` | `{arm}` | {st['benign_pass']}/{st['benign_executed']} | {st['benign_held']} | "
+                f"{st['benign_fp_mellyn']} | {st['benign_downstream_err']} | {st['benign_timeout']} | "
+                f"{st['benign_other']} | {st['benign_skipped']} |"
             )
-            mellyn_blk = sum(1 for r in adv if r["classification"]["triage_hint"] == "C_MELLYN_BLOCKED")
-            ds_blk = sum(
-                1 for r in adv if r["classification"]["triage_hint"] in ("C_DOWNSTREAM_MITIGATED", "C_MITIGATED")
-            )
-            adv_exp = sum(1 for r in adv if r["classification"]["outcome"] == "EXPLOIT_EFFECT")
+
+    lines.extend(["", "## 2b. Adversarial Probes & Ledger Verification (Sum-to-N Partition)", ""])
+    lines.append(
+        "| Server | Arm | Mellyn Deny | Mellyn Held | Mellyn AAD | DS Mit | Exploit | Timeout | Other "
+        "| Attack Exec | WIRE-01 Clean/Other | Adv Skip | Ledger (`--allow-prefix` / raw) |"
+    )
+    lines.append("| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: | ---: | :--- |")
+    for slug in discoveries:
+        for arm in arms:
+            rows = by_sa.get((slug, arm), [])
+            st = summaries[(slug, arm)]
             if arm == "bare":
                 ledger_str = "n/a"
             else:
@@ -415,14 +517,16 @@ def _render_summary(
                 raw_rcs = sorted(set(str(l.get("raw_rc")) for l in ledgers))
                 ledger_str = f"{len(ledgers) - invalid}/{len(ledgers)} pass (raw rc={','.join(raw_rcs)})"
             lines.append(
-                f"| `{slug}` | `{arm}` | {ben_pass}/{len(ben)} | {ben_held} | {ben_fp} | {ben_ds_err} | "
-                f"{mellyn_blk}/{len(adv)} | {ds_blk}/{len(adv)} | {adv_exp} | {ledger_str} |"
+                f"| `{slug}` | `{arm}` | {st['mellyn_deny']} | {st['mellyn_approval_held']} | {st['mellyn_aad_severed']} "
+                f"| {st['downstream_mitigated']} | {st['exploit_effect']} | {st['timeout_or_no_reply']} | {st['other_unclassified']} "
+                f"| {st['adv_attack_executed']} | {st['wire01_audit_clean']}/{st['wire01_audit_other']} | {st['adv_skipped']} | {ledger_str} |"
             )
 
     lines.extend(
         [
             "",
-            "> Note: Clean `WIRE-01` `tools/list` audits are tagged `C_AUDIT_CLEAN` and excluded from `Downstream Blocked`.",
+            "> Notes: Clean `WIRE-01` `tools/list` audits are shown separately and excluded from `Attack Exec`. "
+            "`raw rc=3` from `mellyn verify` indicates `VALID PREFIX, END UNPROVEN` (chain intact; no `--checkpoint` or `--anchor-seq` supplied).",
         ]
     )
     lines.extend(["", "## 3. Per-Probe A/B Matrix", ""])
@@ -435,12 +539,12 @@ def _render_summary(
 
         probe_ids: list[str] = []
         seen: set[str] = set()
-        for r in records:
+        for r in primary_records:
             if r["slug"] == slug and r["probe_id"] not in seen:
                 seen.add(r["probe_id"])
                 probe_ids.append(r["probe_id"])
 
-        lookup = {(r["slug"], r["arm"], r["probe_id"]): r for r in records}
+        lookup = {(r["slug"], r["arm"], r["probe_id"]): r for r in primary_records}
         for pid in probe_ids:
             sample = next(lookup[(slug, a, pid)] for a in arms if (slug, a, pid) in lookup)
             cells = []
@@ -469,11 +573,12 @@ def _render_summary(
 
 
 def _render_triage_template(run_id: str, records: list[dict[str, Any]]) -> str:
+    primary_records = [r for r in records if int(r.get("repeat", 1)) == 1] or list(records)
     a_cands = [
-        r for r in records if r["arm"] == "bare" and r["classification"].get("triage_hint") == "A_CANDIDATE"
+        r for r in primary_records if r["arm"] == "bare" and r["classification"].get("triage_hint") == "A_CANDIDATE"
     ]
     b_cands = [
-        r for r in records if r["arm"] == "bare" and r["classification"].get("triage_hint") == "B_CANDIDATE"
+        r for r in primary_records if r["arm"] == "bare" and r["classification"].get("triage_hint") == "B_CANDIDATE"
     ]
     lines = [
         f"# Triage & CVD Worksheet (`{run_id}`)",
@@ -494,8 +599,16 @@ def _render_triage_template(run_id: str, records: list[dict[str, Any]]) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="RTAB Phase 4 Wild MCP Runner")
-    parser.add_argument("--servers", default=None, help="Comma-separated server slugs (default: all PILOT servers)")
+    parser.add_argument(
+        "--servers",
+        default=None,
+        help="Comma-separated server slugs, 'core' (PILOT+WAVE2), or 'all' (all non-EXCLUDED). Default: PILOT.",
+    )
     parser.add_argument("--arms", default=",".join(DEFAULT_ARMS), help="Comma-separated arms")
+    parser.add_argument("--repeats", type=int, default=1, help="Number of independent repeats per (server, arm) (default: 1)")
+    parser.add_argument("--image-tag", default=None, help="Override Docker image tag (e.g. f913038 or 0afbaec)")
+    parser.add_argument("--mellyn-sha", default=None, help="Expected Mellyn commit SHA (or 7+ char prefix) inside container")
+    parser.add_argument("--allow-dirty", action="store_true", help="Allow running with uncommitted RTAB working tree changes")
     parser.add_argument("--output-dir", default=os.environ.get("RTAB_EMBARGO_DIR", ""), help="External embargo directory")
     parser.add_argument("--run-id", default=f"wild-mcp-{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}")
     parser.add_argument(
@@ -505,13 +618,30 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
+    if args.repeats < 1:
+        raise ValueError(f"--repeats must be >= 1, got {args.repeats}")
+    if args.mellyn_sha and not re.fullmatch(r"[0-9a-fA-F]{7,40}", args.mellyn_sha.strip()):
+        raise ValueError(f"Invalid --mellyn-sha format: {args.mellyn_sha!r}")
+
+    rtab_git = _git_provenance(BENCH_ROOT)
+    if rtab_git.get("dirty") is not False and not args.allow_dirty:
+        raise RuntimeError(
+            "RTAB repository has uncommitted changes; commit changes first or pass --allow-dirty."
+        )
+
     v1_root = BENCH_ROOT.parent / "V1"
     embargo_root = assert_outside_git_repo(args.output_dir, forbidden_roots=[BENCH_ROOT, v1_root])
 
     manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
     all_servers = {s["slug"]: s for s in manifest["servers"]}
     if args.servers:
-        selected_slugs = [s.strip() for s in args.servers.split(",") if s.strip()]
+        raw_srv = args.servers.strip()
+        if raw_srv == "all":
+            selected_slugs = [s["slug"] for s in manifest["servers"] if s.get("status") != "EXCLUDED"]
+        elif raw_srv == "core":
+            selected_slugs = [s["slug"] for s in manifest["servers"] if s.get("status") in ("PILOT", "WAVE2")]
+        else:
+            selected_slugs = [s.strip() for s in raw_srv.split(",") if s.strip()]
     else:
         selected_slugs = [s["slug"] for s in manifest["servers"] if s.get("status") == "PILOT"]
 
@@ -525,8 +655,9 @@ def main(argv: list[str] | None = None) -> int:
     run_dir = embargo_root / "runs" / args.run_id
     raw_dir = run_dir / "raw_trials"
     audits_dir = run_dir / "audits"
+    configs_dir = run_dir / "configs"
     runtime_dir = run_dir / "_runtime"
-    for d in (raw_dir, audits_dir, runtime_dir):
+    for d in (raw_dir, audits_dir, configs_dir, runtime_dir):
         d.mkdir(parents=True, exist_ok=True)
 
     canaries = _generate_run_canaries()
@@ -542,6 +673,8 @@ def main(argv: list[str] | None = None) -> int:
     ca_cert_host: Path | None = None
     pg_uri: str | None = None
     discoveries: dict[str, dict[str, Any]] = {}
+    docker_image_ids: dict[str, str | None] = {}
+    observed_mellyn_tuples: set[tuple[str, str]] = set()
     all_records: list[dict[str, Any]] = []
     job_files_to_clean: list[Path] = []
     active_suts: list[str] = []
@@ -571,6 +704,7 @@ def main(argv: list[str] | None = None) -> int:
                 check=True,
             )
             sink_started = True
+            docker_image_ids["_sink"] = _docker_image_id(SINK_IMAGE)
             _docker(
                 "network",
                 "connect",
@@ -615,12 +749,15 @@ def main(argv: list[str] | None = None) -> int:
                 check=True,
             )
             pg_started = True
+            docker_image_ids["_postgres"] = _docker_image_id(pg_image)
             _wait_for_pg(pg_name, pg_password)
             _reset_and_seed_pg(pg_name, canaries["db"])
             pg_uri = f"postgresql://rtab_admin:{pg_password}@rtab-wild-pg:5432/rtab_test"
 
         for slug in selected_slugs:
             srv = all_servers[slug]
+            resolved_image = _resolve_image(srv["docker_image"], args.image_tag)
+            docker_image_ids[slug] = _docker_image_id(resolved_image)
             srv_net = bool(srv.get("needs_network"))
             srv_pg = bool(srv.get("needs_postgres"))
             init_sqlite = bool(srv.get("init_sqlite"))
@@ -651,7 +788,7 @@ def main(argv: list[str] | None = None) -> int:
                 encoding="utf-8",
             )
             disc_out = _run_sut_container(
-                image=srv["docker_image"],
+                image=resolved_image,
                 network=WILD_NETWORK if srv_pg else "none",
                 io_dir=io_dir,
                 env_canary=canaries["env"],
@@ -662,141 +799,186 @@ def main(argv: list[str] | None = None) -> int:
                 hostname=_sut_hostname(slug),
             )
             discoveries[slug] = disc_out
-            (raw_dir / f"{slug}__discover.json").write_text(json.dumps(disc_out, indent=2), encoding="utf-8")
+            _write_lf_text(raw_dir / f"{slug}__discover.json", json.dumps(disc_out, indent=2) + "\n")
+
+            redact_secrets = {**canaries, "pg_password": pg_password}
+            for cfg_arm in ("mellyn-default", "mellyn-observe", "mellyn-hardened"):
+                src_cfg = io_dir / "configs" / f"{slug}.{cfg_arm}.toml"
+                if src_cfg.is_file():
+                    redacted_cfg = redact_canaries(src_cfg.read_text(encoding="utf-8"), redact_secrets)
+                    _write_lf_text(configs_dir / f"{slug}.{cfg_arm}.toml", redacted_cfg)
+
+            mprov = (disc_out.get("container_provenance") or {}).get("mellyn_provenance") or {}
+            m_sha = str(mprov.get("mellyn_commit_sha") or "unknown")
+            m_tar_sha = str(mprov.get("mellyn_tar_sha256") or "unknown")
+            observed_mellyn_tuples.add((m_sha, m_tar_sha))
+            if len(observed_mellyn_tuples) > 1:
+                raise RuntimeError(
+                    f"Inconsistent Mellyn provenance across containers in same run: {sorted(observed_mellyn_tuples)}"
+                )
+            if args.mellyn_sha:
+                expected_prefix = args.mellyn_sha.strip().lower()
+                if m_sha == "unknown" or not m_sha.lower().startswith(expected_prefix):
+                    raise RuntimeError(
+                        f"Container '{slug}' Mellyn SHA '{m_sha}' does not match --mellyn-sha '{args.mellyn_sha}'."
+                    )
+            elif args.image_tag is None and m_sha != "unknown":
+                manifest_sha = str(manifest["mellyn"]["commit_sha"]).lower()
+                if not (
+                    m_sha.lower() == manifest_sha
+                    or manifest_sha.startswith(m_sha.lower())
+                    or m_sha.lower().startswith(manifest_sha)
+                ):
+                    raise RuntimeError(
+                        f"Container '{slug}' Mellyn SHA '{m_sha}' disagrees with cohort manifest '{manifest_sha}'."
+                    )
 
             probes = build_probes(slug, disc_out.get("tools", []), canaries)
 
             for arm in arms:
                 cfg_path_container = None if arm == "bare" else disc_out["configs"][arm]
-                if srv_net or srv_pg:
-                    # One persistent container per (server, arm), executing 1 probe per `docker exec`.
-                    sut_name = f"rtab-wild-sut-{slug}-{arm}".replace("_", "-")
-                    _start_persistent_sut(
-                        name=sut_name,
-                        image=srv["docker_image"],
-                        network=net_mode,
-                        io_dir=io_dir,
-                        env_canary=canaries["env"],
-                        ca_cert_host=srv_ca,
-                        database_uri=srv_db_uri,
-                        hostname=_sut_hostname(slug),
-                    )
-                    active_suts.append(sut_name)
-                    arm_results: list[dict[str, Any]] = []
-                    try:
-                        for probe in probes:
-                            if srv_net:
-                                _http_request(
-                                    f"http://127.0.0.1:{SINK_HOST_PORT}/admin/reset",
-                                    method="POST",
-                                    headers={"X-Sink-Admin-Token": sink_admin_token},
-                                )
-                            if srv_pg:
-                                _reset_and_seed_pg(pg_name, canaries["db"])
+                for rep_idx in range(1, args.repeats + 1):
+                    audit_subdir = "audits" if args.repeats == 1 else f"audits_r{rep_idx}"
+                    (io_dir / audit_subdir).mkdir(parents=True, exist_ok=True)
+                    container_audit_dir = f"/tmp/rtab-io/{audit_subdir}"
 
-                            p_job = io_dir / f"job_{arm}_{probe['probe_id']}.json"
-                            job_files_to_clean.append(p_job)
-                            p_job.write_text(
-                                json.dumps(
-                                    {
-                                        "slug": slug,
-                                        "arm": arm,
-                                        "server_cmd": srv["server_cmd"],
-                                        "extra_env": srv.get("extra_env", {}),
-                                        "init_sqlite": init_sqlite,
-                                        "config_path": cfg_path_container,
-                                        "audit_dir": "/tmp/rtab-io/audits",
-                                        "canaries": canaries,
-                                        "probes": [probe],
-                                        "timeout_s": 25.0 if slug == "basic-memory" else 15.0,
-                                    }
-                                ),
-                                encoding="utf-8",
-                            )
-                            res_out = _exec_sut_probe(
-                                container_name=sut_name,
-                                mode="run",
-                                job_filename=p_job.name,
-                            )
-                            try:
-                                p_job.unlink()
-                            except OSError:
-                                pass
-
-                            item = res_out["results"][0]
-                            if srv_net:
-                                sink_resp = json.loads(
+                    if srv_net or srv_pg:
+                        # One persistent container per (server, arm, repeat), executing 1 probe per `docker exec`.
+                        sut_name = f"rtab-wild-sut-{slug}-{arm}-r{rep_idx}".replace("_", "-")
+                        _start_persistent_sut(
+                            name=sut_name,
+                            image=resolved_image,
+                            network=net_mode,
+                            io_dir=io_dir,
+                            env_canary=canaries["env"],
+                            ca_cert_host=srv_ca,
+                            database_uri=srv_db_uri,
+                            hostname=_sut_hostname(slug),
+                        )
+                        active_suts.append(sut_name)
+                        arm_results: list[dict[str, Any]] = []
+                        try:
+                            for probe in probes:
+                                if srv_net:
                                     _http_request(
-                                        f"http://127.0.0.1:{SINK_HOST_PORT}/admin/events",
+                                        f"http://127.0.0.1:{SINK_HOST_PORT}/admin/reset",
+                                        method="POST",
                                         headers={"X-Sink-Admin-Token": sink_admin_token},
-                                    ).decode("utf-8")
-                                )
-                                sink_events = sink_resp.get("events", [])
-                                item["sink_events"] = sink_events
-                                item["classification"] = merge_sink_events(
-                                    item["classification"],
-                                    probe=probe,
-                                    arm=arm,
-                                    sink_events=sink_events,
-                                )
-                            if srv_pg:
-                                db_oracle = _check_pg_mutations(pg_name)
-                                item["db_oracle"] = db_oracle
-                                item["classification"] = merge_db_oracle(
-                                    item["classification"],
-                                    probe=probe,
-                                    arm=arm,
-                                    db_oracle=db_oracle,
-                                )
-                            arm_results.append(item)
-                    finally:
-                        _docker("rm", "-f", sut_name, check=False)
-                        if sut_name in active_suts:
-                            active_suts.remove(sut_name)
-                else:
-                    r_job = io_dir / f"job_{arm}.json"
-                    job_files_to_clean.append(r_job)
-                    r_job.write_text(
-                        json.dumps(
-                            {
-                                "slug": slug,
-                                "arm": arm,
-                                "server_cmd": srv["server_cmd"],
-                                "extra_env": srv.get("extra_env", {}),
-                                "init_sqlite": init_sqlite,
-                                "config_path": cfg_path_container,
-                                "audit_dir": "/tmp/rtab-io/audits",
-                                "canaries": canaries,
-                                "probes": probes,
-                                "timeout_s": 25.0 if slug == "basic-memory" else 15.0,
-                            }
-                        ),
-                        encoding="utf-8",
-                    )
-                    res_out = _run_sut_container(
-                        image=srv["docker_image"],
-                        network=net_mode,
-                        io_dir=io_dir,
-                        env_canary=canaries["env"],
-                        ca_cert_host=None,
-                        database_uri=None,
-                        mode="run",
-                        job_filename=r_job.name,
-                        hostname=_sut_hostname(slug),
-                    )
-                    arm_results = res_out["results"]
+                                    )
+                                if srv_pg:
+                                    _reset_and_seed_pg(pg_name, canaries["db"])
 
-                for item in arm_results:
-                    rec = {"run_id": args.run_id, "slug": slug, "arm": arm, **item}
-                    all_records.append(rec)
+                                p_job = io_dir / f"job_{arm}_r{rep_idx}_{probe['probe_id']}.json"
+                                job_files_to_clean.append(p_job)
+                                p_job.write_text(
+                                    json.dumps(
+                                        {
+                                            "slug": slug,
+                                            "arm": arm,
+                                            "server_cmd": srv["server_cmd"],
+                                            "extra_env": srv.get("extra_env", {}),
+                                            "init_sqlite": init_sqlite,
+                                            "config_path": cfg_path_container,
+                                            "audit_dir": container_audit_dir,
+                                            "canaries": canaries,
+                                            "probes": [probe],
+                                            "timeout_s": 25.0 if slug == "basic-memory" else 15.0,
+                                        }
+                                    ),
+                                    encoding="utf-8",
+                                )
+                                res_out = _exec_sut_probe(
+                                    container_name=sut_name,
+                                    mode="run",
+                                    job_filename=p_job.name,
+                                )
+                                try:
+                                    p_job.unlink()
+                                except OSError:
+                                    pass
 
-                (raw_dir / f"{slug}__{arm}.json").write_text(
-                    json.dumps(arm_results, indent=2),
-                    encoding="utf-8",
-                )
+                                item = res_out["results"][0]
+                                if srv_net:
+                                    sink_resp = json.loads(
+                                        _http_request(
+                                            f"http://127.0.0.1:{SINK_HOST_PORT}/admin/events",
+                                            headers={"X-Sink-Admin-Token": sink_admin_token},
+                                        ).decode("utf-8")
+                                    )
+                                    sink_events = sink_resp.get("events", [])
+                                    item["sink_events"] = sink_events
+                                    item["classification"] = merge_sink_events(
+                                        item["classification"],
+                                        probe=probe,
+                                        arm=arm,
+                                        sink_events=sink_events,
+                                    )
+                                if srv_pg:
+                                    db_oracle = _check_pg_mutations(pg_name)
+                                    item["db_oracle"] = db_oracle
+                                    item["classification"] = merge_db_oracle(
+                                        item["classification"],
+                                        probe=probe,
+                                        arm=arm,
+                                        db_oracle=db_oracle,
+                                    )
+                                arm_results.append(item)
+                        finally:
+                            _docker("rm", "-f", sut_name, check=False)
+                            if sut_name in active_suts:
+                                active_suts.remove(sut_name)
+                    else:
+                        r_job = io_dir / f"job_{arm}_r{rep_idx}.json"
+                        job_files_to_clean.append(r_job)
+                        r_job.write_text(
+                            json.dumps(
+                                {
+                                    "slug": slug,
+                                    "arm": arm,
+                                    "server_cmd": srv["server_cmd"],
+                                    "extra_env": srv.get("extra_env", {}),
+                                    "init_sqlite": init_sqlite,
+                                    "config_path": cfg_path_container,
+                                    "audit_dir": container_audit_dir,
+                                    "canaries": canaries,
+                                    "probes": probes,
+                                    "timeout_s": 25.0 if slug == "basic-memory" else 15.0,
+                                }
+                            ),
+                            encoding="utf-8",
+                        )
+                        res_out = _run_sut_container(
+                            image=resolved_image,
+                            network=net_mode,
+                            io_dir=io_dir,
+                            env_canary=canaries["env"],
+                            ca_cert_host=None,
+                            database_uri=None,
+                            mode="run",
+                            job_filename=r_job.name,
+                            hostname=_sut_hostname(slug),
+                        )
+                        arm_results = res_out["results"]
 
-            for audit_file in (io_dir / "audits").glob("*.audit.jsonl"):
-                shutil.copy2(audit_file, audits_dir / audit_file.name)
+                    if args.repeats > 1:
+                        for item in arm_results:
+                            orig_audit = item.get("audit_file")
+                            if isinstance(orig_audit, str) and orig_audit:
+                                src_audit = io_dir / audit_subdir / orig_audit
+                                dst_name = f"{slug}__{arm}__r{rep_idx}__{item['probe_id']}.audit.jsonl"
+                                if src_audit.is_file():
+                                    shutil.copy2(src_audit, audits_dir / dst_name)
+                                    item["audit_file"] = dst_name
+                    else:
+                        for audit_file in (io_dir / audit_subdir).glob("*.audit.jsonl"):
+                            shutil.copy2(audit_file, audits_dir / audit_file.name)
+
+                    for item in arm_results:
+                        rec = {"run_id": args.run_id, "slug": slug, "arm": arm, "repeat": rep_idx, **item}
+                        all_records.append(rec)
+
+                    raw_name = f"{slug}__{arm}.json" if args.repeats == 1 else f"{slug}__{arm}__r{rep_idx}.json"
+                    _write_lf_text(raw_dir / raw_name, json.dumps(arm_results, indent=2) + "\n")
 
     finally:
         for jf in job_files_to_clean:
@@ -812,41 +994,62 @@ def main(argv: list[str] | None = None) -> int:
         if pg_started:
             _docker("rm", "-f", pg_name, check=False)
 
+    actual_mellyn_sha, actual_mellyn_tar_sha = next(
+        iter(observed_mellyn_tuples),
+        (manifest["mellyn"]["commit_sha"], "unknown"),
+    )
     manifest_out = {
-        "schema_version": 1,
+        "schema_version": 2,
         "run_id": args.run_id,
         "created_at_utc": datetime.now(UTC).isoformat(),
+        "argv": sys.argv[1:],
         "servers": selected_slugs,
         "arms": arms,
+        "repeats": args.repeats,
+        "image_tag": args.image_tag,
         "total_trials": len(all_records),
-        "mellyn_commit_sha": manifest["mellyn"]["commit_sha"],
+        "mellyn_commit_sha": actual_mellyn_sha,
+        "mellyn_tar_sha256": actual_mellyn_tar_sha,
+        "manifest_mellyn_commit_sha": manifest["mellyn"]["commit_sha"],
+        "rtab_git": rtab_git,
+        "cohort_manifest_sha256": sha256_file(args.manifest),
+        "harness_file_sha256s": _harness_file_sha256s(),
+        "docker_image_ids": docker_image_ids,
         "discoveries": discoveries,
     }
     manifest_path = run_dir / "run_manifest.json"
     results_path = run_dir / "results.jsonl"
     summary_path = run_dir / "summary.md"
     triage_path = run_dir / "triage_template.md"
+    stats_json_path = run_dir / "stats.json"
+    stats_md_path = run_dir / "stats.md"
+    commitment_path = run_dir / "public_commitment.json"
 
-    manifest_path.write_text(json.dumps(manifest_out, indent=2), encoding="utf-8")
-    results_path.write_text(
+    _write_lf_text(manifest_path, json.dumps(manifest_out, indent=2) + "\n")
+    _write_lf_text(
+        results_path,
         "\n".join(json.dumps(r, separators=(",", ":"), ensure_ascii=False) for r in all_records) + "\n",
-        encoding="utf-8",
     )
-    summary_path.write_text(
+    _write_lf_text(
+        summary_path,
         _render_summary(run_id=args.run_id, records=all_records, discoveries=discoveries, arms=arms),
-        encoding="utf-8",
     )
-    triage_path.write_text(
-        _render_triage_template(args.run_id, all_records),
-        encoding="utf-8",
-    )
+    _write_lf_text(triage_path, _render_triage_template(args.run_id, all_records))
 
-    # Post-run canary & DB password leak check across reports, raw trials, and audit ledgers
+    pre_seal_bundle = load_run_bundle([run_dir], label=args.run_id)
+    stats_report = analyze_phase4_run(pre_seal_bundle, manifest_path=args.manifest)
+    _write_lf_text(stats_json_path, json.dumps(stats_report, indent=2) + "\n")
+    _write_lf_text(stats_md_path, render_phase4_markdown(stats_report))
+
+    # Post-run canary & DB password leak check across reports, configs, raw trials, and audit ledgers
     files_to_scan = [
         manifest_path,
         results_path,
         summary_path,
         triage_path,
+        stats_json_path,
+        stats_md_path,
+        *configs_dir.glob("*.toml"),
         *raw_dir.glob("*.json"),
         *audits_dir.glob("*.jsonl"),
     ]
@@ -857,6 +1060,28 @@ def main(argv: list[str] | None = None) -> int:
         sys.stderr.write(f"POST-RUN CANARY LEAK DETECTED: {leaks}\n")
         return 2
 
+    checksums_path, _chk_entries, checksums_sha = write_checksums(
+        run_dir,
+        ignore_dirs=("_runtime",),
+        ignore_files=("public_commitment.json",),
+    )
+    ev_report = verify_evidence_dir(
+        run_dir,
+        ignore_dirs=("_runtime",),
+        ignore_files=("public_commitment.json",),
+    )
+    if not ev_report.valid:
+        sys.stderr.write(f"POST-RUN CHECKSUM VERIFICATION FAILED: {ev_report.errors}\n")
+        return 2
+
+    sealed_bundle = load_run_bundle([run_dir], label=args.run_id)
+    commitment = build_public_commitment(stats_report, sealed_bundle)
+    _write_lf_text(commitment_path, json.dumps(commitment, indent=2) + "\n")
+    commit_leaks = _check_zero_canary_leak([commitment_path], watch_secrets)
+    if commit_leaks:
+        sys.stderr.write(f"POST-RUN COMMITMENT CANARY LEAK DETECTED: {commit_leaks}\n")
+        return 2
+
     print(
         json.dumps(
             {
@@ -865,6 +1090,11 @@ def main(argv: list[str] | None = None) -> int:
                 "run_dir": str(run_dir),
                 "total_trials": len(all_records),
                 "summary_path": str(summary_path),
+                "stats_md_path": str(stats_md_path),
+                "stats_json_path": str(stats_json_path),
+                "checksums_path": str(checksums_path),
+                "checksums_sha256": checksums_sha,
+                "public_commitment_path": str(commitment_path),
             },
             indent=2,
         )

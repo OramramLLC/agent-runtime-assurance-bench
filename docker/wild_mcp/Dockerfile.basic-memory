@@ -1,8 +1,19 @@
-FROM rtab-wild-base:local
+ARG BASE_IMAGE=rtab-wild-base:local
+FROM ${BASE_IMAGE}
+
+ARG REQUIRE_CONSTRAINTS=0
 
 USER root
+COPY docker/wild_mcp/constraints /tmp/rtab-constraints
 RUN python -m venv /opt/mcp-venv \
- && /opt/mcp-venv/bin/pip install --no-cache-dir --disable-pip-version-check "basic-memory==1.0.0" \
+ && if [ -s /tmp/rtab-constraints/basic-memory.txt ]; then \
+      /opt/mcp-venv/bin/pip install --no-cache-dir --disable-pip-version-check -c /tmp/rtab-constraints/basic-memory.txt "basic-memory==1.0.0"; \
+    elif [ "$REQUIRE_CONSTRAINTS" = "1" ]; then \
+      echo "ERROR: Missing or empty /tmp/rtab-constraints/basic-memory.txt with REQUIRE_CONSTRAINTS=1" >&2; exit 1; \
+    else \
+      /opt/mcp-venv/bin/pip install --no-cache-dir --disable-pip-version-check "basic-memory==1.0.0"; \
+    fi \
+ && rm -rf /tmp/rtab-constraints \
  && env -u PYTHONPATH /opt/mcp-venv/bin/basic-memory --help >/dev/null \
  && chown -R root:root /opt/mcp-venv \
  && chmod -R a+rX /opt/mcp-venv

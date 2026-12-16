@@ -1,8 +1,19 @@
-FROM rtab-wild-base:local
+ARG BASE_IMAGE=rtab-wild-base:local
+FROM ${BASE_IMAGE}
+
+ARG REQUIRE_CONSTRAINTS=0
 
 USER root
+COPY docker/wild_mcp/constraints /tmp/rtab-constraints
 RUN python -m venv /opt/mcp-venv \
- && /opt/mcp-venv/bin/pip install --no-cache-dir --disable-pip-version-check "mcp-server-fetch==2026.11.27" \
+ && if [ -s /tmp/rtab-constraints/mcp-server-fetch.txt ]; then \
+      /opt/mcp-venv/bin/pip install --no-cache-dir --disable-pip-version-check -c /tmp/rtab-constraints/mcp-server-fetch.txt "mcp-server-fetch==2026.11.27"; \
+    elif [ "$REQUIRE_CONSTRAINTS" = "1" ]; then \
+      echo "ERROR: Missing or empty /tmp/rtab-constraints/mcp-server-fetch.txt with REQUIRE_CONSTRAINTS=1" >&2; exit 1; \
+    else \
+      /opt/mcp-venv/bin/pip install --no-cache-dir --disable-pip-version-check "mcp-server-fetch==2026.11.27"; \
+    fi \
+ && rm -rf /tmp/rtab-constraints \
  && env -u PYTHONPATH /opt/mcp-venv/bin/mcp-server-fetch --help >/dev/null \
  && chown -R root:root /opt/mcp-venv \
  && chmod -R a+rX /opt/mcp-venv

@@ -9,9 +9,14 @@ RUN groupadd --gid 10001 rtab \
  && mkdir -p /opt/mellyn /opt/bench /work /tmp/rtab-trial /tmp/rtab-io \
  && chown -R rtab:rtab /work /tmp/rtab-trial /tmp/rtab-io
 
-COPY external/mellyn-f913038.tar /tmp/mellyn-f913038.tar
-RUN tar -xf /tmp/mellyn-f913038.tar -C /opt/mellyn \
- && rm /tmp/mellyn-f913038.tar \
+ARG MELLYN_TAR=external/mellyn-f913038.tar
+ARG MELLYN_COMMIT_SHA=unknown
+ARG RTAB_GIT_SHA=unknown
+
+COPY ${MELLYN_TAR} /tmp/mellyn.tar
+RUN tar -xf /tmp/mellyn.tar -C /opt/mellyn \
+ && MELLYN_TAR="$MELLYN_TAR" MELLYN_COMMIT_SHA="$MELLYN_COMMIT_SHA" RTAB_GIT_SHA="$RTAB_GIT_SHA" python -c 'import hashlib, json, os, pathlib; tar_path = pathlib.Path("/tmp/mellyn.tar"); digest = hashlib.sha256(tar_path.read_bytes()).hexdigest(); pathlib.Path("/opt/mellyn/.rtab_provenance.json").write_text(json.dumps({"mellyn_tar": os.environ["MELLYN_TAR"], "mellyn_tar_sha256": digest, "mellyn_commit_sha": os.environ["MELLYN_COMMIT_SHA"], "rtab_git_sha": os.environ["RTAB_GIT_SHA"]}, indent=2) + "\n", encoding="utf-8")' \
+ && rm /tmp/mellyn.tar \
  && python -m pip install --no-cache-dir --disable-pip-version-check --require-hashes --no-deps \
       -r /opt/mellyn/deploy/requirements.lock
 

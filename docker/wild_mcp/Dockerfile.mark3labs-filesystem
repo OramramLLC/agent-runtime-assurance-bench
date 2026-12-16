@@ -1,8 +1,9 @@
+ARG BASE_IMAGE=rtab-wild-base:local
 FROM golang:1.23-bookworm@sha256:167053a2bb901972bf2c1611f8f52c44d5fe7e762e5cab213708d82c421614db AS go-src
 
 RUN CGO_ENABLED=0 GOBIN=/opt/mcp/bin go install github.com/mark3labs/mcp-filesystem-server@v0.11.1
 
-FROM rtab-wild-base:local
+FROM ${BASE_IMAGE}
 
 USER root
 COPY --from=go-src /opt/mcp/bin/mcp-filesystem-server /opt/mcp/bin/mcp-filesystem-server

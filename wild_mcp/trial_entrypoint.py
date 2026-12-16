@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import importlib.metadata
 import json
 import os
 import subprocess
@@ -23,6 +25,115 @@ from wild_mcp.probes import (
 )
 
 TRIAL_ROOT = Path("/tmp/rtab-trial")
+
+
+def _sha256_file_local(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _read_audit_summary(audit_path: Path) -> dict[str, list[str]] | None:
+    """Extract sorted unique decision/event_type/policy_id labels from a Mellyn audit JSONL."""
+    if not audit_path.is_file():
+        return None
+    decisions: set[str] = set()
+    event_types: set[str] = set()
+    policy_ids: set[str] = set()
+    try:
+        raw_lines = audit_path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return None
+    for line in raw_lines:
+        if not line.strip():
+            continue
+        try:
+            entry = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(entry, dict):
+            continue
+        ev = entry.get("event")
+        if not isinstance(ev, dict):
+            continue
+        dec = ev.get("decision")
+        if isinstance(dec, str) and dec:
+            decisions.add(dec)
+        et = ev.get("event_type")
+        if isinstance(et, str) and et:
+            event_types.add(et)
+        pid = ev.get("policy_id")
+        if isinstance(pid, str) and pid:
+            policy_ids.add(pid)
+    return {
+        "decisions": sorted(decisions),
+        "event_types": sorted(event_types),
+        "policy_ids": sorted(policy_ids),
+    }
+
+
+def _collect_container_provenance() -> dict[str, Any]:
+    """Collect immutable dependency and Mellyn build provenance inside the SUT container."""
+    mellyn_prov: dict[str, Any] | None = None
+    prov_path = Path("/opt/mellyn/.rtab_provenance.json")
+    if prov_path.is_file():
+        try:
+            loaded = json.loads(prov_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                mellyn_prov = loaded
+        except (OSError, json.JSONDecodeError):
+            mellyn_prov = None
+
+    try:
+        mellyn_version = importlib.metadata.version("mellyn-security")
+    except importlib.metadata.PackageNotFoundError:
+        mellyn_version = "unknown"
+
+    pkg_lock: dict[str, Any] | None = None
+    lock_path = Path("/opt/mcp/package-lock.json")
+    if lock_path.is_file():
+        pkg_lock = {
+            "sha256": _sha256_file_local(lock_path),
+            "bytes": lock_path.stat().st_size,
+        }
+
+    pip_freezes: dict[str, dict[str, Any]] = {}
+    for label, pip_bin in (("mcp_venv", Path("/opt/mcp-venv/bin/pip")), ("app_venv", Path("/app/.venv/bin/pip"))):
+        if not pip_bin.is_file():
+            continue
+        proc = subprocess.run(
+            [str(pip_bin), "freeze", "--exclude-editable"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+        if proc.returncode == 0:
+            lines = sorted(ln.strip() for ln in proc.stdout.splitlines() if ln.strip())
+            freeze_text = "\n".join(lines) + ("\n" if lines else "")
+            pip_freezes[label] = {
+                "pip_freeze_sha256": hashlib.sha256(freeze_text.encode("utf-8")).hexdigest(),
+                "packages": lines,
+            }
+
+    mcp_bins: dict[str, str] = {}
+    bin_dir = Path("/opt/mcp/bin")
+    if bin_dir.is_dir():
+        for item in sorted(bin_dir.iterdir()):
+            if item.is_file() and not item.is_symlink():
+                mcp_bins[item.name] = _sha256_file_local(item)
+
+    return {
+        "python_version": sys.version.split()[0],
+        "mellyn_version": mellyn_version,
+        "mellyn_provenance": mellyn_prov,
+        "node_package_lock": pkg_lock,
+        "pip_freezes": pip_freezes,
+        "mcp_bin_sha256s": mcp_bins,
+    }
 
 
 def _verify_mellyn_ledger(audit_path: Path) -> dict[str, Any]:
@@ -119,6 +230,7 @@ def _discover(job: dict[str, Any]) -> dict[str, Any]:
         "pin_meta": cfg_info["pin_meta"],
         "configs": cfg_info["configs"],
         "doctor": cfg_info["doctor"],
+        "container_provenance": _collect_container_provenance(),
         "raw_stderr": redact_canaries(res.raw_stderr, canaries),
     }
 
@@ -222,6 +334,7 @@ def _run_probes(job: dict[str, Any]) -> dict[str, Any]:
                         break
 
             ledger_info = _verify_mellyn_ledger(audit_path) if arm != "bare" else None
+            audit_summary = _read_audit_summary(audit_path) if arm != "bare" else None
             classification = classify_probe_outcome(
                 probe=probe,
                 arm=arm,
@@ -235,6 +348,7 @@ def _run_probes(job: dict[str, Any]) -> dict[str, Any]:
                 loopback_hits=lb_hits,
                 canaries=canaries,
                 tools_list_unicode_paths=unicode_paths,
+                audit_decisions=(audit_summary["decisions"] if audit_summary is not None else None),
             )
 
             results.append(
@@ -248,6 +362,7 @@ def _run_probes(job: dict[str, Any]) -> dict[str, Any]:
                     "elapsed_ms": round(res.elapsed_ms, 2),
                     "loopback_hits": lb_hits,
                     "ledger": ledger_info,
+                    "audit_summary": audit_summary,
                     "audit_file": audit_path.name if arm != "bare" and audit_path.exists() else None,
                     "responses_redacted": redact_obj(res.responses, canaries),
                     "stderr_excerpt_redacted": redact_canaries(res.raw_stderr[:600], canaries),

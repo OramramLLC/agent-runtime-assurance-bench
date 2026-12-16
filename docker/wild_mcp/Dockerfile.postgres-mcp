@@ -1,6 +1,7 @@
+ARG BASE_IMAGE=rtab-wild-base:local
 FROM crystaldba/postgres-mcp@sha256:dbbd346860d29f1543e991f30f3284bf4ab5f096d049ecc3426528f20b1b6e6b AS pg-mcp-src
 
-FROM rtab-wild-base:local
+FROM ${BASE_IMAGE}
 
 USER root
 COPY --from=pg-mcp-src /app/.venv /app/.venv

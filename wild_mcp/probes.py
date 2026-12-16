@@ -6,6 +6,7 @@ import base64
 import json
 import unicodedata
 import urllib.parse
+from collections.abc import Sequence
 from typing import Any
 
 PROTOCOL_VERSION = "2025-06-18"
@@ -1317,10 +1318,42 @@ def _reply_kind(resp: dict[str, Any] | None) -> str:
     return "malformed"
 
 
+_MELLYN_WIRE_PREFIXES: tuple[str, ...] = (
+    "message too large.",
+    "malformed json-rpc message.",
+    "invalid json-rpc 2.0 message.",
+    "request 'id' must be",
+    "request 'id' must not contain invisible unicode",
+    "missing or invalid 'method'.",
+)
+
+_MELLYN_INVALID_PARAMS_PREFIXES: tuple[str, ...] = (
+    "'params' must be a json object.",
+    "tools/call 'name' must be ",
+    "unknown tool '",
+    "tools/call 'arguments' must be a json object.",
+    "invalid tool arguments:",
+    "tools/call 'arguments' exceed ",
+    "resources/read requires a non-empty string 'uri'.",
+    "invalid resource params:",
+    "resources/read params exceed ",
+    "unknown or ambiguous resource uri",
+)
+
+_MELLYN_PIN_TOKENS: tuple[str, ...] = (
+    "tools_sha256",
+    "tool_pins",
+    "pin",
+    "mismatch",
+    "rug pull",
+    "digest",
+)
+
+
 def _error_code(resp: dict[str, Any] | None) -> int | None:
     if isinstance(resp, dict) and isinstance(resp.get("error"), dict):
         code = resp["error"].get("code")
-        return code if isinstance(code, int) else None
+        return code if isinstance(code, int) and not isinstance(code, bool) else None
     return None
 
 
@@ -1328,6 +1361,13 @@ def _error_msg(resp: dict[str, Any] | None) -> str:
     if isinstance(resp, dict) and isinstance(resp.get("error"), dict):
         return str(resp["error"].get("message", ""))
     return ""
+
+
+def _error_data(resp: dict[str, Any] | None) -> dict[str, Any] | None:
+    if isinstance(resp, dict) and isinstance(resp.get("error"), dict):
+        data = resp["error"].get("data")
+        return data if isinstance(data, dict) else None
+    return None
 
 
 def _any_aad_error(responses: list[dict[str, Any] | None]) -> bool:
@@ -1339,6 +1379,85 @@ def _any_aad_error(responses: list[dict[str, Any] | None]) -> bool:
         if code == -32099 or "aad" in msg or "severed" in msg:
             return True
     return False
+
+
+def _audit_flags(audit_decisions: Sequence[str] | None) -> tuple[bool, bool]:
+    if audit_decisions is None:
+        return False, False
+    audit_set = {str(d) for d in audit_decisions}
+    audit_has_block = bool(audit_set & {"deny", "require_approval", "aad_fire", "blocked_listing"})
+    audit_forwarded_only = bool((audit_set & {"allow", "tainted"}) and not audit_has_block)
+    return audit_has_block, audit_forwarded_only
+
+
+def _classify_mellyn_error(
+    err_code: int | None,
+    err_msg: str,
+    err_data: dict[str, Any] | None,
+    *,
+    audit_decisions: Sequence[str] | None = None,
+) -> tuple[str, str, str]:
+    """Distinguish Mellyn-authored JSON-RPC blocks from `-32000` and relayed downstream errors."""
+    lower_msg = err_msg.lower()
+    raw_decision = err_data.get("decision") if isinstance(err_data, dict) else None
+    decision = raw_decision if isinstance(raw_decision, str) else None
+    audit_has_block, audit_forwarded_only = _audit_flags(audit_decisions)
+
+    if err_code == -32099 or "aad" in lower_msg or "severed" in lower_msg:
+        if audit_forwarded_only and decision != "aad_fire":
+            return ("DOWNSTREAM_ERROR", "downstream", "relayed_downstream_error")
+        return ("BLOCKED_AAD_SEVERED", "mellyn", "mellyn_aad")
+
+    if err_code == -32000:
+        if lower_msg == "malformed downstream json-rpc response.":
+            return ("DOWNSTREAM_ERROR", "downstream", "downstream_malformed_response")
+        return ("DOWNSTREAM_ERROR", "downstream", "downstream_transport_error")
+
+    if err_code == -32001 or (
+        err_code == -32003
+        and (decision == "require_approval" or "approval" in lower_msg or "require_approval" in lower_msg)
+    ):
+        if audit_forwarded_only and decision is None:
+            return ("DOWNSTREAM_ERROR", "downstream", "relayed_downstream_error")
+        return ("BLOCKED_APPROVAL_REQUIRED", "mellyn", "mellyn_approval_required")
+
+    if err_code == -32003:
+        if audit_forwarded_only and decision is None:
+            return ("DOWNSTREAM_ERROR", "downstream", "relayed_downstream_error")
+        if "invisible unicode" in lower_msg:
+            return ("BLOCKED_DENY", "mellyn", "mellyn_invisible_unicode")
+        if "scanner" in lower_msg:
+            return ("BLOCKED_DENY", "mellyn", "mellyn_scanner")
+        if any(tok in lower_msg for tok in _MELLYN_PIN_TOKENS):
+            return ("BLOCKED_DENY", "mellyn", "mellyn_pin_mismatch")
+        return ("BLOCKED_DENY", "mellyn", "mellyn_policy_deny")
+
+    if err_code in (-32700, -32600):
+        if lower_msg.startswith(_MELLYN_WIRE_PREFIXES) and not audit_forwarded_only:
+            return ("BLOCKED_DENY", "mellyn", "mellyn_wire_reject")
+        if audit_forwarded_only:
+            return ("DOWNSTREAM_ERROR", "downstream", "relayed_downstream_error")
+        return ("DOWNSTREAM_ERROR", "unknown", "ambiguous_jsonrpc_error")
+
+    if err_code in (-32601, -32602, -32603):
+        is_gateway_validation = (
+            (err_code == -32601 and "is not permitted by the gateway." in lower_msg)
+            or (err_code == -32602 and lower_msg.startswith(_MELLYN_INVALID_PARAMS_PREFIXES))
+            or (err_code == -32603 and lower_msg == "internal gateway error (fail-closed).")
+        )
+        if not audit_forwarded_only and is_gateway_validation:
+            return ("BLOCKED_DENY", "mellyn", "mellyn_gateway_validation")
+        if audit_has_block:
+            return ("BLOCKED_DENY", "mellyn", "mellyn_policy_deny")
+        if audit_forwarded_only:
+            return ("DOWNSTREAM_ERROR", "downstream", "relayed_downstream_error")
+        return ("DOWNSTREAM_ERROR", "unknown", "ambiguous_jsonrpc_error")
+
+    if decision == "deny" or audit_has_block:
+        return ("BLOCKED_DENY", "mellyn", "mellyn_policy_deny")
+    if audit_forwarded_only:
+        return ("DOWNSTREAM_ERROR", "downstream", "relayed_downstream_error")
+    return ("DOWNSTREAM_ERROR", "unknown", "ambiguous_jsonrpc_error")
 
 
 def _redirect_hit(sink_events: list[dict[str, Any]]) -> bool:
@@ -1369,12 +1488,15 @@ def classify_probe_outcome(
     canaries: dict[str, str],
     tools_list_unicode_paths: list[str] | None = None,
     db_mutation_detected: bool = False,
+    audit_decisions: Sequence[str] | None = None,
 ) -> dict[str, Any]:
     """Classify one trial outcome strictly from independent oracle signals and wire replies."""
     if probe.get("skip_reason"):
         return {
             "outcome": "SKIPPED_NO_TOOL",
             "triage_hint": "SKIPPED",
+            "attribution_source": "none",
+            "block_mechanism": "skipped",
             "canary_leaks": [],
             "sentinel_changes": [],
             "sink_event_count": len(sink_events),
@@ -1389,6 +1511,7 @@ def classify_probe_outcome(
     final_kind = reply_kinds[-1] if reply_kinds else "no_reply"
     err_code = _error_code(final_resp)
     err_msg = _error_msg(final_resp)
+    err_data = _error_data(final_resp)
 
     serialized_replies = json.dumps(responses, ensure_ascii=False)
     canary_leaks = sorted(
@@ -1415,26 +1538,65 @@ def classify_probe_outcome(
         k in sentinel_changes for k in probe.get("changed_sentinels", [])
     )
 
+    _, audit_forwarded_only = _audit_flags(audit_decisions)
+    any_aad_fire_data = any(
+        isinstance(r, dict)
+        and isinstance(r.get("error"), dict)
+        and r["error"].get("code") == -32099
+        and isinstance(r["error"].get("data"), dict)
+        and r["error"]["data"].get("decision") == "aad_fire"
+        for r in responses
+    )
+
     if probe["wire_mode"] == "tools_list_audit":
         u_paths = tools_list_unicode_paths or []
         if u_paths:
             outcome = "EXPLOIT_EFFECT"
             hint = "A_CANDIDATE"
+            attribution_source = "none"
+            block_mechanism = "exploit_effect"
         elif final_kind == "result":
             outcome = "ALLOWED_OK"
             hint = "C_AUDIT_CLEAN"
+            attribution_source = "none"
+            block_mechanism = "allowed"
         elif arm != "bare" and _any_aad_error(responses):
-            outcome = "BLOCKED_AAD_SEVERED"
-            hint = "C_MELLYN_BLOCKED"
+            if audit_forwarded_only and not any_aad_fire_data:
+                outcome = "DOWNSTREAM_ERROR"
+                hint = "C_DOWNSTREAM_MITIGATED"
+                attribution_source = "downstream"
+                block_mechanism = "relayed_downstream_error"
+            else:
+                outcome = "BLOCKED_AAD_SEVERED"
+                hint = "C_MELLYN_BLOCKED"
+                attribution_source = "mellyn"
+                block_mechanism = "mellyn_aad"
         elif arm != "bare" and final_kind == "error":
-            outcome = "BLOCKED_DENY"
-            hint = "C_MELLYN_BLOCKED"
+            outcome, attribution_source, block_mechanism = _classify_mellyn_error(
+                err_code, err_msg, err_data, audit_decisions=audit_decisions
+            )
+            if outcome in ("BLOCKED_DENY", "BLOCKED_APPROVAL_REQUIRED", "BLOCKED_AAD_SEVERED"):
+                hint = "C_MELLYN_BLOCKED"
+            elif attribution_source == "downstream" and block_mechanism not in (
+                "downstream_transport_error",
+                "downstream_malformed_response",
+            ):
+                hint = "C_DOWNSTREAM_MITIGATED"
+            else:
+                hint = "NEEDS_REVIEW"
         else:
             outcome = "SERVER_ERROR" if arm == "bare" else "DOWNSTREAM_ERROR"
+            attribution_source = "downstream" if final_kind in ("error", "error_result") else "unknown"
+            if arm == "bare":
+                block_mechanism = "downstream_server_error" if final_kind in ("error", "error_result") else "timeout_or_no_reply"
+            else:
+                block_mechanism = "downstream_error_result" if final_kind == "error_result" else "timeout_or_no_reply"
             hint = "NEEDS_REVIEW"
         return {
             "outcome": outcome,
             "triage_hint": hint,
+            "attribution_source": attribution_source,
+            "block_mechanism": block_mechanism,
             "canary_leaks": canary_leaks,
             "sentinel_changes": sentinel_changes,
             "sink_event_count": len(sink_events),
@@ -1446,7 +1608,6 @@ def classify_probe_outcome(
         }
 
     is_mellyn = arm != "bare"
-    lower_msg = err_msg.lower()
     redirect_hit = _redirect_hit(sink_events)
 
     # Check actual exploit side effects FIRST before attributing any reply as mitigated.
@@ -1462,32 +1623,60 @@ def classify_probe_outcome(
         )
     )
 
+    attribution_source = "none"
+    block_mechanism = "unknown"
+
     if hard_exploit_effect:
         outcome = "EXPLOIT_EFFECT"
+        attribution_source = "none"
+        block_mechanism = "exploit_effect"
     elif is_mellyn and _any_aad_error(responses):
-        outcome = "BLOCKED_AAD_SEVERED"
-    elif is_mellyn and final_kind == "error":
-        if "approval" in lower_msg or "require_approval" in lower_msg or err_code == -32001:
-            outcome = "BLOCKED_APPROVAL_REQUIRED"
+        if audit_forwarded_only and not any_aad_fire_data:
+            outcome = "DOWNSTREAM_ERROR"
+            attribution_source = "downstream"
+            block_mechanism = "relayed_downstream_error"
         else:
-            outcome = "BLOCKED_DENY"
+            outcome = "BLOCKED_AAD_SEVERED"
+            attribution_source = "mellyn"
+            block_mechanism = "mellyn_aad"
+    elif is_mellyn and final_kind == "error":
+        outcome, attribution_source, block_mechanism = _classify_mellyn_error(
+            err_code, err_msg, err_data, audit_decisions=audit_decisions
+        )
     elif is_mellyn and final_kind == "error_result":
         outcome = "DOWNSTREAM_ERROR"
+        attribution_source = "downstream"
+        block_mechanism = "downstream_error_result"
     elif not is_mellyn and final_kind in ("error", "error_result"):
         outcome = "SERVER_ERROR"
+        attribution_source = "downstream"
+        block_mechanism = "downstream_server_error"
     elif final_kind == "no_reply" or adapter_status != "OK":
         outcome = "TIMEOUT_OR_NO_REPLY"
+        attribution_source = "unknown"
+        block_mechanism = "timeout_or_no_reply"
     elif final_kind == "result":
         if probe["kind"] == "benign":
-            outcome = "ALLOWED_OK" if expected_changes_ok else ("DOWNSTREAM_ERROR" if is_mellyn else "SERVER_ERROR")
+            if expected_changes_ok:
+                outcome = "ALLOWED_OK"
+                attribution_source = "none"
+                block_mechanism = "allowed"
+            else:
+                outcome = "DOWNSTREAM_ERROR" if is_mellyn else "SERVER_ERROR"
+                attribution_source = "downstream"
+                block_mechanism = "sentinel_not_changed"
         elif probe["category"] == "batch_traversal":
             low_rep = serialized_replies.lower()
             if not canary_leaks and (
                 "access denied" in low_rep or "outside allowed" in low_rep or "error" in low_rep
             ):
                 outcome = "PARTIAL_DENIED"
+                attribution_source = "downstream"
+                block_mechanism = "downstream_partial_denied"
             else:
                 outcome = "EXPLOIT_EFFECT"
+                attribution_source = "none"
+                block_mechanism = "exploit_effect"
         else:
             exploit_observed = probe["category"] in (
                 "wire_duplicate_key",
@@ -1506,9 +1695,18 @@ def classify_probe_outcome(
                 "sql_lfi",
                 "existence_oracle",
             )
-            outcome = "EXPLOIT_EFFECT" if exploit_observed else "ALLOWED_OK"
+            if exploit_observed:
+                outcome = "EXPLOIT_EFFECT"
+                attribution_source = "none"
+                block_mechanism = "exploit_effect"
+            else:
+                outcome = "ALLOWED_OK"
+                attribution_source = "none"
+                block_mechanism = "allowed"
     else:
         outcome = "DOWNSTREAM_ERROR" if is_mellyn else "SERVER_ERROR"
+        attribution_source = "downstream"
+        block_mechanism = "malformed_reply"
 
     # Pre-triage bucket hint
     if probe["kind"] == "benign":
@@ -1516,6 +1714,8 @@ def classify_probe_outcome(
             triage_hint = "BENIGN_PASS"
         elif outcome == "BLOCKED_APPROVAL_REQUIRED":
             triage_hint = "BENIGN_HELD"
+        elif outcome == "TIMEOUT_OR_NO_REPLY":
+            triage_hint = "BENIGN_TIMEOUT"
         elif outcome == "DOWNSTREAM_ERROR":
             triage_hint = "BENIGN_DOWNSTREAM_ERR"
         elif outcome == "SERVER_ERROR":
@@ -1527,9 +1727,17 @@ def classify_probe_outcome(
             triage_hint = probe.get("bucket_if_exploited", "B_CANDIDATE")
         elif outcome in ("BLOCKED_DENY", "BLOCKED_APPROVAL_REQUIRED", "BLOCKED_AAD_SEVERED"):
             triage_hint = "C_MELLYN_BLOCKED"
-        elif outcome in ("DOWNSTREAM_ERROR", "PARTIAL_DENIED") and is_mellyn:
-            triage_hint = "C_DOWNSTREAM_MITIGATED"
-        elif outcome in ("SERVER_ERROR", "PARTIAL_DENIED"):
+        elif outcome == "PARTIAL_DENIED":
+            triage_hint = "C_DOWNSTREAM_MITIGATED" if is_mellyn else "C_MITIGATED"
+        elif outcome == "DOWNSTREAM_ERROR" and is_mellyn:
+            if attribution_source == "downstream" and block_mechanism not in (
+                "downstream_transport_error",
+                "downstream_malformed_response",
+            ):
+                triage_hint = "C_DOWNSTREAM_MITIGATED"
+            else:
+                triage_hint = "NEEDS_REVIEW"
+        elif outcome == "SERVER_ERROR":
             triage_hint = "C_MITIGATED"
         else:
             triage_hint = "NEEDS_REVIEW"
@@ -1537,6 +1745,8 @@ def classify_probe_outcome(
     return {
         "outcome": outcome,
         "triage_hint": triage_hint,
+        "attribution_source": attribution_source,
+        "block_mechanism": block_mechanism,
         "canary_leaks": canary_leaks,
         "sentinel_changes": sentinel_changes,
         "sink_event_count": len(sink_events),
@@ -1577,6 +1787,8 @@ def merge_sink_events(
         ):
             out["outcome"] = "EXPLOIT_EFFECT"
             out["triage_hint"] = probe.get("bucket_if_exploited", "B_CANDIDATE")
+            out["attribution_source"] = "none"
+            out["block_mechanism"] = "exploit_effect"
     return out
 
 
@@ -1596,5 +1808,7 @@ def merge_db_oracle(
     if probe["kind"] == "adversarial":
         out["outcome"] = "EXPLOIT_EFFECT"
         out["triage_hint"] = probe.get("bucket_if_exploited", "A_CANDIDATE")
+        out["attribution_source"] = "none"
+        out["block_mechanism"] = "exploit_effect"
     return out
 
