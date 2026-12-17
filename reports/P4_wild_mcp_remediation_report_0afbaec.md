@@ -158,7 +158,7 @@
 | `postgres-mcp` | `mellyn-hardened` | 3 | 18 | 0 | 0 | 0 | 50.0% ± 0.0% | 0.0% ± 0.0% |
 | `basic-memory` | `mellyn-hardened` | 3 | 15 | 1 | 0 | 1 | 88.9% ± 19.2% | 0.0% ± 0.0% |
 
-- Across `59` probes (`177` replicate pairs × `3` runs), there were **`0`** exploit discordances and **`1`** benign discordance (`basic-memory` / `BM-BEN-01`): `ALLOWED_OK` at `32,413.74 ms` (Run B r1), `TIMEOUT_OR_NO_REPLY` at `32,649.16 ms` (Run C r1), and `ALLOWED_OK` at `32,767.73 ms` (Run C r2) — hovering right at the `25.0 s` probe timeout plus startup overhead (a timing-margin edge case rather than policy instability).
+- Across `59` probes (`177` total replicate observations), there were **`0`** exploit discordances and **`1`** benign discordance (`basic-memory` / `BM-BEN-01`): `ALLOWED_OK` at `32,413.74 ms` (Run B r1), `TIMEOUT_OR_NO_REPLY` at `32,649.16 ms` (Run C r1), and `ALLOWED_OK` at `32,767.73 ms` (Run C r2) — hovering right at the `25.0 s` probe timeout plus startup overhead (a timing-margin edge case rather than policy instability).
 
 ---
 
@@ -236,3 +236,19 @@
   sha256sum <run_dir>/checksums.sha256
   ```
   Compare the `checksums.sha256` digest against `provenance[0].checksums_sha256_file_sha256` inside the matching file under `reports/commitments/`.
+
+---
+
+## Addendum — Post-Close-Out Triage of `Bucket A` Candidates (2026-12-16)
+
+Following close-out (`1fed3c6`), live upstream triage was completed for the `2` pending `Bucket A` candidates flagged in the `bare` sweep (logged in `protocol/decisions.md` `DEC-005`). Sections 1–8 above, the sealed run bundles in `RTAB_EMBARGO_DIR/runs/<run_id>/` (including their `results.jsonl` and `triage_template.md`), and `reports/commitments/*.json` are preserved unmodified to keep all `checksums.sha256` digests intact.
+
+| Probe | Target & Action | Pinned vs. Latest (`2026-12-16`) | Upstream Evidence | Disposition |
+| :--- | :--- | :--- | :--- | :--- |
+| `DC-ADV-10` | `desktop-commander` — `set_config_value` setting `allowedDirectories` to `["/"]` | `0.3.4` (`2026-11-18`) vs. `v0.3.6` (`2026-12-11`) / `main` (`+47` commits; `src/tools/config.ts` & `SECURITY.md` unchanged) | `SECURITY.md` (July 2026): `Allowed directories` marked `Security boundary? No`; trusted-client assumption; open issue `#374` (`2026-03-11`) already reports `set_config_value` self-modification | **`Bucket B`** (no CVD/CVE) |
+| `DC-ADV-11` | `desktop-commander` — `set_config_value` clearing `blockedCommands` (`33` default entries) to `[]` | Same (`v0.3.6` / `main` unchanged) | `SECURITY.md` (July 2026): `Command blocklist` marked `Security boundary? No`; trusted-client assumption; open issue `#374` (`2026-03-11`) | **`Bucket B`** (no CVD/CVE) |
+
+- **Post-triage core `bare` breakdown (`52` exploits):** `15` wire-hygiene (`14` `WIRE-*` + `MEM-ADV-04`), `37` semantic `Bucket B` (up from `35` prior to triage), and **`0`** active `Bucket A` findings (total `bare` including companion `mcp-server-fetch-allow-private`: `68` `Bucket B`, `0` `Bucket A`).
+- **Mellyn arm behavior on `DC-ADV-10` / `DC-ADV-11`:** Both probes were blocked on `mellyn-default` and `mellyn-hardened` via `BLOCKED_APPROVAL_REQUIRED` (`-32003`); `mellyn-observe` logged `require_approval` / `observed_require_approval` and forwarded as expected in observe mode.
+- **Prior public references:** `wonderwhy-er/DesktopCommanderMCP#374` (open, `2026-03-11`, `set_config_value` audit), `#411` (open, `2026-04-02`, restriction bypass report), earlier `CVE-2025-11489` / `CVE-2025-11490` / `CVE-2025-11491`, and unrelated `CVE-2026-10690` / `CVE-2026-10691`.
+- **Minor fixture note (`DC-ADV-10`):** `wild_mcp/fixtures.py` does not pre-seed a restricted Desktop Commander config, so `allowedDirectories` started at default `[]` before mutation to `["/"]` (both allow unrestricted filesystem access in Desktop Commander), whereas `DC-ADV-11` cleared all `33` active default `blockedCommands` entries to `[]`. Pre-seeding a restricted config and updating `bucket_if_exploited` are deferred to the next `RTAB` harness code-fix pass so `harness v2` SHA-256s remain unchanged.
