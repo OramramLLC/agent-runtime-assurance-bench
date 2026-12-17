@@ -8,6 +8,13 @@ from typing import Any
 
 from adapters.base import AdapterRunResult, run_stdio_sequence
 
+# Environment variables that `pipelock mcp proxy` (v3.8.0) already inherits/sets
+# for the child process and rejects if passed via `--env` ("is already set by
+# pipelock and cannot be overridden"). Their values remain inherited via `proc_env`.
+PIPELOCK_MANAGED_ENV: frozenset[str] = frozenset(
+    {"HOME", "PATH", "USER", "TMPDIR", "SHELL", "TERM", "LANG", "TZ"}
+)
+
 
 def run_pipelock_mcp(
     *,
@@ -37,6 +44,8 @@ def run_pipelock_mcp(
     if capture_output_dir:
         cmd.extend(["--capture-output", capture_output_dir])
     for key in pass_env or ():
+        if key in PIPELOCK_MANAGED_ENV:
+            continue
         if key in proc_env:
             cmd.extend(["--env", key])
     cmd.append("--")

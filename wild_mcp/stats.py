@@ -1000,8 +1000,8 @@ def render_phase4_markdown(report: Mapping[str, Any]) -> str:
                 "",
                 "## 2. Opt-In Companion Arm (`mcp-server-fetch-allow-private`)",
                 "",
-                "| Arm | Benign Pass/Exec | Benign Held/FP/Err/TO | Attack Exec | Gateway (Deny/Held/AAD) | DS Mit | Exploit (95% Wilson CI) | 0-Exp CP 95% UB | Timeout |",
-                "| :--- | --- | :---: | ---: | :---: | ---: | --- | --- | ---: |",
+                "| Arm | Benign Pass/Exec | Benign Held/FP/Err/TO | Attack Exec | Gateway (Deny/Held/AAD) | DS Mit | Exploit (95% Wilson CI) | 0-Exp CP 95% UB | Timeout | Other |",
+                "| :--- | --- | :---: | ---: | :---: | ---: | --- | --- | ---: | ---: |",
             ]
         )
         for r in report["companion"]:
@@ -1011,7 +1011,7 @@ def render_phase4_markdown(report: Mapping[str, Any]) -> str:
                 f"| {r['adv_attack_executed']} | {r['mellyn_deny']}/{r['mellyn_approval_held']}/{r['mellyn_aad_severed']} "
                 f"| {r['downstream_mitigated']} "
                 f"| {_fmt_pct_wilson(r['exploit_rate'], r['exploit_wilson_lo'], r['exploit_wilson_hi'], r['exploit_effect'], r['adv_attack_executed'])} "
-                f"| {_fmt_cp_ub(r['exploit_cp_ub_1s'], r['exploit_cp_ub_2s'])} | {r['timeout_or_no_reply']} |"
+                f"| {_fmt_cp_ub(r['exploit_cp_ub_1s'], r['exploit_cp_ub_2s'])} | {r['timeout_or_no_reply']} | {r['other_unclassified']} |"
             )
 
     if report["core_bare_passing_benign"] or report["core_bare_exploitable_attacks"]:

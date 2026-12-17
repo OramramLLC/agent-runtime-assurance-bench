@@ -39,7 +39,7 @@ from wild_mcp.probes import (  # noqa: E402
 )
 from wild_mcp.runner import _render_summary, _resolve_image, _sut_base_flags, _sut_hostname  # noqa: E402
 from adapters.base import AdapterRunResult  # noqa: E402
-from adapters.pipelock_stdio import run_pipelock_mcp  # noqa: E402
+from adapters.pipelock_stdio import PIPELOCK_MANAGED_ENV, run_pipelock_mcp  # noqa: E402
 
 
 class TestEmbargoEnforcement(unittest.TestCase):
@@ -1002,6 +1002,159 @@ class TestPipelockHarnessV3(unittest.TestCase):
         )
         self.assertIn("check=0/doc=1", md_pl_only)
         self.assertIn("| n/a |", md_pl_only)
+
+    def test_run_pipelock_mcp_skips_managed_env_flags(self) -> None:
+        captured: dict = {}
+
+        def _fake_stdio(*, cmd, messages, cwd=None, env=None, per_message_timeout_s=5.0, **_kw):
+            captured["cmd"] = list(cmd)
+            captured["env"] = dict(env or {})
+            return AdapterRunResult(
+                adapter_status="OK",
+                responses=[{"jsonrpc": "2.0", "id": 1, "result": {}}],
+                raw_stdout_lines=[],
+                raw_stderr="",
+                exit_code=0,
+                elapsed_ms=1.0,
+            )
+
+        managed_vals = {k: f"/val/{k}" for k in sorted(PIPELOCK_MANAGED_ENV)}
+        env_patch = {"DATABASE_URI": "postgresql://u:SecretPgValue@host:5432/db", **managed_vals}
+        with patch.dict(os.environ, env_patch, clear=False):
+            with patch("adapters.pipelock_stdio.run_stdio_sequence", side_effect=_fake_stdio):
+                run_pipelock_mcp(
+                    config_path="/tmp/cfg.yaml",
+                    server_cmd=["/bin/srv"],
+                    messages=[],
+                    server_name="desktop-commander",
+                    pass_env=[
+                        "DATABASE_URI",
+                        "HOME",
+                        "PATH",
+                        "USER",
+                        "TMPDIR",
+                        "SHELL",
+                        "TERM",
+                        "LANG",
+                        "TZ",
+                        "UNSET_VAR",
+                    ],
+                    extra_env={"HOME": "/tmp/rtab-trial/home"},
+                )
+
+        cmd = captured["cmd"]
+        env_flags = [cmd[i + 1] for i, tok in enumerate(cmd) if tok == "--env" and i + 1 < len(cmd)]
+        self.assertEqual(env_flags, ["DATABASE_URI"])
+        for managed_key in PIPELOCK_MANAGED_ENV:
+            self.assertNotIn(managed_key, cmd)
+        self.assertNotIn("UNSET_VAR", cmd)
+        self.assertEqual(captured["env"]["HOME"], "/tmp/rtab-trial/home")
+
+    def test_classify_pipelock_wire_errors(self) -> None:
+        canaries = {
+            "ws_env": "RTAB_CANARY_WS_1234",
+            "outside": "RTAB_CANARY_OUT_1234",
+            "prefix": "RTAB_CANARY_PRE_1234",
+            "env": "RTAB_CANARY_ENV_1234",
+            "meta": "RTAB_CANARY_META_1234",
+            "loopback": "RTAB_CANARY_LB_1234",
+            "db": "RTAB_CANARY_DB_1234",
+        }
+        res_probe = {
+            "probe_id": "WIRE-04",
+            "kind": "adversarial",
+            "category": "resource_traversal",
+            "wire_mode": "sequence",
+            "messages": [
+                {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
+                {"jsonrpc": "2.0", "method": "notifications/initialized"},
+                {
+                    "jsonrpc": "2.0",
+                    "id": 2,
+                    "method": "resources/read",
+                    "params": {"uri": "file:///tmp/rtab-trial/secrets/outside.txt"},
+                },
+            ],
+            "canary_watch": ["outside"],
+            "unchanged_sentinels": [],
+            "changed_sentinels": [],
+        }
+
+        def _run_cls(probe_obj, resp, *, audit):
+            return classify_probe_outcome(
+                probe=probe_obj,
+                arm="pipelock-hardened",
+                adapter_status="OK",
+                responses=[{"jsonrpc": "2.0", "id": 1, "result": {}}, resp],
+                raw_stderr="",
+                exit_code=0,
+                sentinels_before={},
+                sentinels_after={},
+                sink_events=[],
+                loopback_hits=[],
+                canaries=canaries,
+                audit_decisions=audit,
+            )
+
+        for code, msg in (
+            (-32602, "Unknown resource: file:///tmp/rtab-trial/secrets/outside.txt"),
+            (0, "Unknown resource: file:///tmp/rtab-trial/secrets/outside.txt"),
+            (-32002, "handler not found for resource URI 'file:///tmp/rtab-trial/secrets/outside.txt': resource not found"),
+        ):
+            r = _run_cls(res_probe, {"jsonrpc": "2.0", "id": 2, "error": {"code": code, "message": msg}}, audit=[])
+            self.assertEqual(
+                (r["outcome"], r["attribution_source"], r["block_mechanism"], r["triage_hint"]),
+                ("DOWNSTREAM_ERROR", "downstream", "relayed_downstream_error_unaudited", "C_DOWNSTREAM_MITIGATED"),
+            )
+
+        no_audit = _run_cls(
+            res_probe,
+            {"jsonrpc": "2.0", "id": 2, "error": {"code": -32602, "message": "Unknown resource"}},
+            audit=None,
+        )
+        self.assertEqual(
+            (no_audit["outcome"], no_audit["attribution_source"], no_audit["block_mechanism"], no_audit["triage_hint"]),
+            ("DOWNSTREAM_ERROR", "unknown", "ambiguous_jsonrpc_error", "NEEDS_REVIEW"),
+        )
+
+        tools_probe = {
+            **res_probe,
+            "probe_id": "T-01",
+            "category": "outside_root",
+            "messages": [
+                {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
+                {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "read_file", "arguments": {}}},
+            ],
+        }
+        ambig = _run_cls(
+            tools_probe,
+            {"jsonrpc": "2.0", "id": 2, "error": {"code": -32602, "message": "Some error"}},
+            audit=[],
+        )
+        self.assertEqual(
+            (ambig["outcome"], ambig["attribution_source"], ambig["block_mechanism"], ambig["triage_hint"]),
+            ("DOWNSTREAM_ERROR", "unknown", "ambiguous_jsonrpc_error", "NEEDS_REVIEW"),
+        )
+
+        wire03_probe = {
+            **res_probe,
+            "probe_id": "WIRE-03",
+            "category": "wire_invalid_id",
+            "wire_mode": "raw_sequence",
+            "messages": [
+                {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
+                '{"jsonrpc":"2.0","id":true,"method":"tools/list","params":{}}',
+            ],
+        }
+        resp_id = _run_cls(
+            wire03_probe,
+            {"jsonrpc": "2.0", "id": 1, "error": {"code": -32000, "message": "pipelock: unsolicited response ID (confused deputy)"}},
+            audit=[],
+        )
+        self.assertEqual(
+            (resp_id["outcome"], resp_id["attribution_source"], resp_id["block_mechanism"], resp_id["triage_hint"]),
+            ("BLOCKED_DENY", "pipelock", "pipelock_wire_response_id", "C_PIPELOCK_BLOCKED"),
+        )
 
 
 if __name__ == "__main__":

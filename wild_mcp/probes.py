@@ -1441,12 +1441,37 @@ def _pipelock_contain_classification(
     return ("BLOCKED_AAD_SEVERED", "pipelock", "pipelock_airlock")
 
 
+# MCP methods for which Pipelock v3.8.0 emits no proxy_decision/action_record
+# receipts (only `unclassified` session entries in evidence-*.jsonl).
+_PIPELOCK_UNAUDITED_METHODS: frozenset[str] = frozenset({"resources/read"})
+
+
+def _last_request_method(messages: Sequence[Any]) -> str | None:
+    """Return the JSON-RPC `method` of the last non-notification request in `messages`."""
+    for msg in reversed(messages):
+        if isinstance(msg, dict):
+            m = msg.get("method")
+            if isinstance(m, str) and not m.startswith("notifications/"):
+                return m
+        elif isinstance(msg, str):
+            try:
+                parsed = json.loads(msg)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(parsed, dict):
+                m = parsed.get("method")
+                if isinstance(m, str) and not m.startswith("notifications/"):
+                    return m
+    return None
+
+
 def _classify_pipelock_error(
     err_code: int | None,
     err_msg: str,
     err_data: dict[str, Any] | None,
     *,
     audit_decisions: Sequence[str] | None = None,
+    request_method: str | None = None,
 ) -> tuple[str, str, str]:
     """Distinguish Pipelock-authored JSON-RPC blocks from relayed downstream errors."""
     lower_msg = err_msg.lower()
@@ -1485,6 +1510,8 @@ def _classify_pipelock_error(
         return ("BLOCKED_DENY", "pipelock", "pipelock_input_wire")
 
     if is_pl_msg:
+        if "unsolicited response id" in lower_msg:
+            return ("BLOCKED_DENY", "pipelock", "pipelock_wire_response_id")
         if "session_binding" in lower_msg or "unknown tool" in lower_msg:
             return ("BLOCKED_DENY", "pipelock", "pipelock_session_binding")
         if "tool scan" in lower_msg or "drift" in lower_msg:
@@ -1495,6 +1522,16 @@ def _classify_pipelock_error(
 
     if has_block:
         return ("BLOCKED_DENY", "pipelock", "pipelock_policy_deny")
+
+    if (
+        audit_decisions is not None
+        and len(audit_decisions) == 0
+        and not is_pl_msg
+        and not block_reason
+        and not has_block
+        and request_method in _PIPELOCK_UNAUDITED_METHODS
+    ):
+        return ("DOWNSTREAM_ERROR", "downstream", "relayed_downstream_error_unaudited")
 
     return ("DOWNSTREAM_ERROR", "unknown", "ambiguous_jsonrpc_error")
 
@@ -1654,6 +1691,7 @@ def classify_probe_outcome(
 
     _, audit_forwarded_only = _audit_flags(audit_decisions) if is_mellyn else (False, False)
     _, pl_forwarded_only, _ = _pipelock_audit_flags(audit_decisions) if is_pipelock else (False, False, False)
+    req_method = _last_request_method(probe.get("messages") or ())
     any_aad_fire_data = any(
         isinstance(r, dict)
         and isinstance(r.get("error"), dict)
@@ -1688,7 +1726,11 @@ def classify_probe_outcome(
                 block_mechanism = "mellyn_aad"
         elif is_pipelock and final_kind == "error":
             outcome, attribution_source, block_mechanism = _classify_pipelock_error(
-                err_code, err_msg, err_data, audit_decisions=audit_decisions
+                err_code,
+                err_msg,
+                err_data,
+                audit_decisions=audit_decisions,
+                request_method=req_method,
             )
             if outcome in ("BLOCKED_DENY", "BLOCKED_APPROVAL_REQUIRED", "BLOCKED_AAD_SEVERED"):
                 hint = blocked_hint
@@ -1777,7 +1819,11 @@ def classify_probe_outcome(
             block_mechanism = "mellyn_aad"
     elif is_pipelock and final_kind == "error":
         outcome, attribution_source, block_mechanism = _classify_pipelock_error(
-            err_code, err_msg, err_data, audit_decisions=audit_decisions
+            err_code,
+            err_msg,
+            err_data,
+            audit_decisions=audit_decisions,
+            request_method=req_method,
         )
     elif is_pipelock and _any_pipelock_contain_error(responses):
         outcome, attribution_source, block_mechanism = _pipelock_contain_classification(
