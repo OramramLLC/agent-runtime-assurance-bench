@@ -814,6 +814,8 @@ class TestPipelockHarnessV3(unittest.TestCase):
         self.assertIn("action: defer", fs_yaml)
         self.assertIn("^(?:directory_tree|search_files)$", fs_yaml)
         self.assertIn("RTAB_CANARY_WS_1", fs_yaml)
+        self.assertIn("output: stdout", fs_yaml)
+        self.assertNotIn("output: stderr", fs_yaml)
 
         fetch_yaml = build_hardened_pipelock_yaml(
             slug="mcp-server-fetch-allow-private",

@@ -443,7 +443,7 @@ def build_hardened_pipelock_yaml(
             "",
             "logging:",
             "  format: json",
-            "  output: stderr",
+            "  output: stdout",
             "  include_allowed: false",
             "  include_blocked: true",
             "",
