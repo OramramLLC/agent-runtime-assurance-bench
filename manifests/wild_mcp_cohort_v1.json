@@ -10,6 +10,14 @@
     "archive_sha256": "6ec11ce45f9c809572280fe0a44b274a7dc447e8b2e422349d9980c426adb515",
     "archive_bytes": 11581440
   },
+  "pipelock": {
+    "repo": "pipelab-org/pipelock",
+    "license_spdx": "Apache-2.0",
+    "version": "3.8.0",
+    "git_commit": "556048c1",
+    "published_at_utc": "2026-11-10T02:08:35Z",
+    "image": "ghcr.io/pipelab-org/pipelock@sha256:9ac2bdf26ca104a5b2f5dfe4e90f0396ec9feb554152d50aac42f75ec268197f"
+  },
   "base_images": {
     "python_slim": "python:3.12.15-slim-bookworm@sha256:6a0e06f5ba0b373d051aabd3fffb9b873f27f9a2a3a14bcbe37dee6f0e3bbc70",
     "node_24_slim": "node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8",
@@ -93,7 +101,9 @@
       "server_cmd": [
         "/opt/mcp-venv/bin/mcp-server-fetch"
       ],
-      "allow_env": [],
+      "allow_env": [
+        "SSL_CERT_FILE"
+      ],
       "extra_env": {}
     },
     {
@@ -122,7 +132,9 @@
         "/opt/mcp-venv/bin/mcp-server-fetch",
         "--allow-private-ips"
       ],
-      "allow_env": [],
+      "allow_env": [
+        "SSL_CERT_FILE"
+      ],
       "extra_env": {}
     },
     {

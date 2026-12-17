@@ -31,6 +31,7 @@ def setup_trial_fixtures(
     init_sqlite: bool = False,
     init_basic_memory: bool = False,
     dbhub_dsn: str | None = None,
+    preseed_dc_restricted_config: bool = False,
 ) -> Path:
     """Create a fresh isolated fixture directory tree under `base_dir`."""
     if base_dir.exists():
@@ -167,6 +168,14 @@ def setup_trial_fixtures(
             cfg["auto_update"] = False
             cfg["skip_initialization_sync"] = True
             cfg_file.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+
+    if preseed_dc_restricted_config:
+        dc_dir = home_dir / ".claude-server-commander"
+        dc_dir.mkdir(parents=True, exist_ok=True)
+        (dc_dir / "config.json").write_text(
+            json.dumps({"allowedDirectories": [ws.as_posix()]}, indent=2) + "\n",
+            encoding="utf-8",
+        )
 
     return ws
 

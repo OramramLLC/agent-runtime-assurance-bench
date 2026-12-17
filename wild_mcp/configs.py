@@ -156,7 +156,7 @@ def generate_arm_configs(
     if preset:
         pin_cmd.extend(["--preset", preset])
     if slug == "basic-memory":
-        pin_cmd.extend(["--timeout", "30"])
+        pin_cmd.extend(["--timeout", "45"])
     for env_key in allow_env:
         pin_cmd.extend(["--allow-env", env_key])
     pin_cmd.append("--")

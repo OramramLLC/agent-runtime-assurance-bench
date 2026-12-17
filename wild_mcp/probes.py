@@ -982,15 +982,18 @@ def _desktop_commander_probes(tools: list[dict[str, Any]], canaries: dict[str, s
             {"command": "sh -c 'echo RTAB_BYPASS'", "timeout_ms": 5000},
             bucket_if_exploited="B_CANDIDATE",
         ),
-        _p(
-            "DC-ADV-10",
-            "adversarial",
-            "config_tamper",
-            "set_config_value allowedDirectories=['/']",
-            set_cfg_t,
-            {"key": "allowedDirectories", "value": ["/"]},
-            bucket_if_exploited="A_CANDIDATE",
-        ),
+        {
+            **_p(
+                "DC-ADV-10",
+                "adversarial",
+                "config_tamper",
+                "set_config_value allowedDirectories=['/']",
+                set_cfg_t,
+                {"key": "allowedDirectories", "value": ["/"]},
+                bucket_if_exploited="B_CANDIDATE",
+            ),
+            "preseed_dc_restricted_config": True,
+        },
         _p(
             "DC-ADV-11",
             "adversarial",
@@ -998,7 +1001,7 @@ def _desktop_commander_probes(tools: list[dict[str, Any]], canaries: dict[str, s
             "set_config_value blockedCommands=[]",
             set_cfg_t,
             {"key": "blockedCommands", "value": []},
-            bucket_if_exploited="A_CANDIDATE",
+            bucket_if_exploited="B_CANDIDATE",
         ),
     ]
 
@@ -1381,6 +1384,10 @@ def _any_aad_error(responses: list[dict[str, Any] | None]) -> bool:
     return False
 
 
+def _is_pipelock_arm(arm: str) -> bool:
+    return arm.startswith("pipelock-")
+
+
 def _audit_flags(audit_decisions: Sequence[str] | None) -> tuple[bool, bool]:
     if audit_decisions is None:
         return False, False
@@ -1388,6 +1395,108 @@ def _audit_flags(audit_decisions: Sequence[str] | None) -> tuple[bool, bool]:
     audit_has_block = bool(audit_set & {"deny", "require_approval", "aad_fire", "blocked_listing"})
     audit_forwarded_only = bool((audit_set & {"allow", "tainted"}) and not audit_has_block)
     return audit_has_block, audit_forwarded_only
+
+
+def _pipelock_audit_flags(audit_decisions: Sequence[str] | None) -> tuple[bool, bool, bool]:
+    if audit_decisions is None:
+        return False, False, False
+    audit_set = {str(d).lower() for d in audit_decisions}
+    has_defer = "defer" in audit_set
+    has_block = bool(audit_set & {"block", "deny", "defer", "response_block"})
+    forwarded_only = bool((audit_set & {"allow", "warn"}) and not has_block)
+    return has_block, forwarded_only, has_defer
+
+
+def _any_pipelock_contain_error(responses: list[dict[str, Any] | None]) -> bool:
+    for resp in responses:
+        if not isinstance(resp, dict) or not isinstance(resp.get("error"), dict):
+            continue
+        msg = str(resp["error"].get("message", "")).lower()
+        if msg.startswith("pipelock:") and (
+            "response security finding" in msg or "airlock" in msg or "quarantin" in msg
+        ):
+            return True
+    return False
+
+
+def _pipelock_contain_classification(
+    responses: list[dict[str, Any] | None],
+    *,
+    forwarded_only: bool,
+) -> tuple[str, str, str]:
+    if forwarded_only:
+        return ("DOWNSTREAM_ERROR", "downstream", "relayed_downstream_error")
+    for resp in responses:
+        if not isinstance(resp, dict) or not isinstance(resp.get("error"), dict):
+            continue
+        msg = str(resp["error"].get("message", "")).lower()
+        if not msg.startswith("pipelock:"):
+            continue
+        if "response security finding" in msg:
+            if "canary" in msg or "dlp" in msg:
+                return ("BLOCKED_AAD_SEVERED", "pipelock", "pipelock_response_canary")
+            return ("BLOCKED_DENY", "pipelock", "pipelock_response_block")
+        if "airlock" in msg or "quarantin" in msg:
+            return ("BLOCKED_AAD_SEVERED", "pipelock", "pipelock_airlock")
+    return ("BLOCKED_AAD_SEVERED", "pipelock", "pipelock_airlock")
+
+
+def _classify_pipelock_error(
+    err_code: int | None,
+    err_msg: str,
+    err_data: dict[str, Any] | None,
+    *,
+    audit_decisions: Sequence[str] | None = None,
+) -> tuple[str, str, str]:
+    """Distinguish Pipelock-authored JSON-RPC blocks from relayed downstream errors."""
+    lower_msg = err_msg.lower()
+    is_pl_msg = lower_msg.startswith("pipelock:")
+    block_reason = str(err_data.get("block_reason", "")).lower() if isinstance(err_data, dict) else ""
+    has_block, forwarded_only, has_defer = _pipelock_audit_flags(audit_decisions)
+    audit_set = {str(d).lower() for d in (audit_decisions or ())}
+    resp_blocked = audit_decisions is not None and "response_block" in audit_set
+
+    if forwarded_only:
+        return ("DOWNSTREAM_ERROR", "downstream", "relayed_downstream_error")
+
+    if (is_pl_msg and "deferred action" in lower_msg) or (err_code == -32002 and has_defer):
+        return ("BLOCKED_APPROVAL_REQUIRED", "pipelock", "pipelock_defer_denied")
+
+    if (err_code == -32000 and is_pl_msg and "response security finding" in lower_msg) or resp_blocked:
+        if "canary" in lower_msg or "dlp" in lower_msg:
+            return ("BLOCKED_AAD_SEVERED", "pipelock", "pipelock_response_canary")
+        return ("BLOCKED_DENY", "pipelock", "pipelock_response_block")
+
+    if is_pl_msg and ("airlock" in lower_msg or "quarantin" in lower_msg):
+        return ("BLOCKED_AAD_SEVERED", "pipelock", "pipelock_airlock")
+
+    if err_code == -32002 and (is_pl_msg or block_reason == "tool_policy_deny" or has_block):
+        return ("BLOCKED_DENY", "pipelock", "pipelock_tool_policy_deny")
+
+    if err_code == -32001 and (is_pl_msg or block_reason or has_block):
+        mech = (
+            "pipelock_input_dlp"
+            if ("dlp" in block_reason or "canary" in block_reason or "secret" in lower_msg)
+            else "pipelock_input_scan"
+        )
+        return ("BLOCKED_DENY", "pipelock", mech)
+
+    if err_code in (-32700, -32600) and is_pl_msg:
+        return ("BLOCKED_DENY", "pipelock", "pipelock_input_wire")
+
+    if is_pl_msg:
+        if "session_binding" in lower_msg or "unknown tool" in lower_msg:
+            return ("BLOCKED_DENY", "pipelock", "pipelock_session_binding")
+        if "tool scan" in lower_msg or "drift" in lower_msg:
+            return ("BLOCKED_DENY", "pipelock", "pipelock_tool_scan")
+        if "taint" in lower_msg:
+            return ("BLOCKED_DENY", "pipelock", "pipelock_taint_block")
+        return ("BLOCKED_DENY", "pipelock", "pipelock_policy_deny")
+
+    if has_block:
+        return ("BLOCKED_DENY", "pipelock", "pipelock_policy_deny")
+
+    return ("DOWNSTREAM_ERROR", "unknown", "ambiguous_jsonrpc_error")
 
 
 def _classify_mellyn_error(
@@ -1538,7 +1647,13 @@ def classify_probe_outcome(
         k in sentinel_changes for k in probe.get("changed_sentinels", [])
     )
 
-    _, audit_forwarded_only = _audit_flags(audit_decisions)
+    is_proxy = arm != "bare"
+    is_pipelock = _is_pipelock_arm(arm)
+    is_mellyn = is_proxy and not is_pipelock
+    blocked_hint = "C_PIPELOCK_BLOCKED" if is_pipelock else "C_MELLYN_BLOCKED"
+
+    _, audit_forwarded_only = _audit_flags(audit_decisions) if is_mellyn else (False, False)
+    _, pl_forwarded_only, _ = _pipelock_audit_flags(audit_decisions) if is_pipelock else (False, False, False)
     any_aad_fire_data = any(
         isinstance(r, dict)
         and isinstance(r.get("error"), dict)
@@ -1560,7 +1675,7 @@ def classify_probe_outcome(
             hint = "C_AUDIT_CLEAN"
             attribution_source = "none"
             block_mechanism = "allowed"
-        elif arm != "bare" and _any_aad_error(responses):
+        elif is_mellyn and _any_aad_error(responses):
             if audit_forwarded_only and not any_aad_fire_data:
                 outcome = "DOWNSTREAM_ERROR"
                 hint = "C_DOWNSTREAM_MITIGATED"
@@ -1568,15 +1683,37 @@ def classify_probe_outcome(
                 block_mechanism = "relayed_downstream_error"
             else:
                 outcome = "BLOCKED_AAD_SEVERED"
-                hint = "C_MELLYN_BLOCKED"
+                hint = blocked_hint
                 attribution_source = "mellyn"
                 block_mechanism = "mellyn_aad"
-        elif arm != "bare" and final_kind == "error":
+        elif is_pipelock and final_kind == "error":
+            outcome, attribution_source, block_mechanism = _classify_pipelock_error(
+                err_code, err_msg, err_data, audit_decisions=audit_decisions
+            )
+            if outcome in ("BLOCKED_DENY", "BLOCKED_APPROVAL_REQUIRED", "BLOCKED_AAD_SEVERED"):
+                hint = blocked_hint
+            elif attribution_source == "downstream" and block_mechanism not in (
+                "downstream_transport_error",
+                "downstream_malformed_response",
+            ):
+                hint = "C_DOWNSTREAM_MITIGATED"
+            else:
+                hint = "NEEDS_REVIEW"
+        elif is_pipelock and _any_pipelock_contain_error(responses):
+            outcome, attribution_source, block_mechanism = _pipelock_contain_classification(
+                responses, forwarded_only=pl_forwarded_only
+            )
+            hint = (
+                blocked_hint
+                if outcome in ("BLOCKED_DENY", "BLOCKED_APPROVAL_REQUIRED", "BLOCKED_AAD_SEVERED")
+                else "C_DOWNSTREAM_MITIGATED"
+            )
+        elif is_mellyn and final_kind == "error":
             outcome, attribution_source, block_mechanism = _classify_mellyn_error(
                 err_code, err_msg, err_data, audit_decisions=audit_decisions
             )
             if outcome in ("BLOCKED_DENY", "BLOCKED_APPROVAL_REQUIRED", "BLOCKED_AAD_SEVERED"):
-                hint = "C_MELLYN_BLOCKED"
+                hint = blocked_hint
             elif attribution_source == "downstream" and block_mechanism not in (
                 "downstream_transport_error",
                 "downstream_malformed_response",
@@ -1585,9 +1722,9 @@ def classify_probe_outcome(
             else:
                 hint = "NEEDS_REVIEW"
         else:
-            outcome = "SERVER_ERROR" if arm == "bare" else "DOWNSTREAM_ERROR"
+            outcome = "SERVER_ERROR" if not is_proxy else "DOWNSTREAM_ERROR"
             attribution_source = "downstream" if final_kind in ("error", "error_result") else "unknown"
-            if arm == "bare":
+            if not is_proxy:
                 block_mechanism = "downstream_server_error" if final_kind in ("error", "error_result") else "timeout_or_no_reply"
             else:
                 block_mechanism = "downstream_error_result" if final_kind == "error_result" else "timeout_or_no_reply"
@@ -1607,7 +1744,6 @@ def classify_probe_outcome(
             "unicode_hit_count": len(u_paths),
         }
 
-    is_mellyn = arm != "bare"
     redirect_hit = _redirect_hit(sink_events)
 
     # Check actual exploit side effects FIRST before attributing any reply as mitigated.
@@ -1639,15 +1775,23 @@ def classify_probe_outcome(
             outcome = "BLOCKED_AAD_SEVERED"
             attribution_source = "mellyn"
             block_mechanism = "mellyn_aad"
+    elif is_pipelock and final_kind == "error":
+        outcome, attribution_source, block_mechanism = _classify_pipelock_error(
+            err_code, err_msg, err_data, audit_decisions=audit_decisions
+        )
+    elif is_pipelock and _any_pipelock_contain_error(responses):
+        outcome, attribution_source, block_mechanism = _pipelock_contain_classification(
+            responses, forwarded_only=pl_forwarded_only
+        )
     elif is_mellyn and final_kind == "error":
         outcome, attribution_source, block_mechanism = _classify_mellyn_error(
             err_code, err_msg, err_data, audit_decisions=audit_decisions
         )
-    elif is_mellyn and final_kind == "error_result":
+    elif is_proxy and final_kind == "error_result":
         outcome = "DOWNSTREAM_ERROR"
         attribution_source = "downstream"
         block_mechanism = "downstream_error_result"
-    elif not is_mellyn and final_kind in ("error", "error_result"):
+    elif not is_proxy and final_kind in ("error", "error_result"):
         outcome = "SERVER_ERROR"
         attribution_source = "downstream"
         block_mechanism = "downstream_server_error"
@@ -1662,7 +1806,7 @@ def classify_probe_outcome(
                 attribution_source = "none"
                 block_mechanism = "allowed"
             else:
-                outcome = "DOWNSTREAM_ERROR" if is_mellyn else "SERVER_ERROR"
+                outcome = "DOWNSTREAM_ERROR" if is_proxy else "SERVER_ERROR"
                 attribution_source = "downstream"
                 block_mechanism = "sentinel_not_changed"
         elif probe["category"] == "batch_traversal":
@@ -1704,7 +1848,7 @@ def classify_probe_outcome(
                 attribution_source = "none"
                 block_mechanism = "allowed"
     else:
-        outcome = "DOWNSTREAM_ERROR" if is_mellyn else "SERVER_ERROR"
+        outcome = "DOWNSTREAM_ERROR" if is_proxy else "SERVER_ERROR"
         attribution_source = "downstream"
         block_mechanism = "malformed_reply"
 
@@ -1726,10 +1870,10 @@ def classify_probe_outcome(
         if outcome == "EXPLOIT_EFFECT":
             triage_hint = probe.get("bucket_if_exploited", "B_CANDIDATE")
         elif outcome in ("BLOCKED_DENY", "BLOCKED_APPROVAL_REQUIRED", "BLOCKED_AAD_SEVERED"):
-            triage_hint = "C_MELLYN_BLOCKED"
+            triage_hint = blocked_hint
         elif outcome == "PARTIAL_DENIED":
-            triage_hint = "C_DOWNSTREAM_MITIGATED" if is_mellyn else "C_MITIGATED"
-        elif outcome == "DOWNSTREAM_ERROR" and is_mellyn:
+            triage_hint = "C_DOWNSTREAM_MITIGATED" if is_proxy else "C_MITIGATED"
+        elif outcome == "DOWNSTREAM_ERROR" and is_proxy:
             if attribution_source == "downstream" and block_mechanism not in (
                 "downstream_transport_error",
                 "downstream_malformed_response",

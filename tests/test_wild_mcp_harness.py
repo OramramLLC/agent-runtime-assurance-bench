@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import base64
 import json
+import os
+import re
 import sys
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -19,7 +22,13 @@ if str(BENCH_ROOT) not in sys.path:
     sys.path.insert(0, str(BENCH_ROOT))
 
 from wild_mcp.embargo import EmbargoPathError, assert_outside_git_repo  # noqa: E402
+from wild_mcp.fixtures import setup_trial_fixtures  # noqa: E402
 from wild_mcp.mock_http_sink import SinkState, make_sink_handler  # noqa: E402
+from wild_mcp.pipelock_configs import (  # noqa: E402
+    build_hardened_pipelock_yaml,
+    re2_not_https_host,
+    re2_not_under_prefix,
+)
 from wild_mcp.probes import (  # noqa: E402
     build_probes,
     classify_probe_outcome,
@@ -29,6 +38,8 @@ from wild_mcp.probes import (  # noqa: E402
     scan_invisible_unicode,
 )
 from wild_mcp.runner import _render_summary, _resolve_image, _sut_base_flags, _sut_hostname  # noqa: E402
+from adapters.base import AdapterRunResult  # noqa: E402
+from adapters.pipelock_stdio import run_pipelock_mcp  # noqa: E402
 
 
 class TestEmbargoEnforcement(unittest.TestCase):
@@ -688,6 +699,307 @@ class TestProbesAndClassification(unittest.TestCase):
         self.assertIn("2a. Benign Positive Controls (Sum-to-N Partition)", md)
         self.assertIn("2b. Adversarial Probes & Ledger Verification (Sum-to-N Partition)", md)
         self.assertIn("VALID PREFIX, END UNPROVEN", md)
+
+
+class TestPipelockHarnessV3(unittest.TestCase):
+    def test_run_pipelock_mcp_env_forwarding(self) -> None:
+        captured: dict = {}
+
+        def _fake_stdio(*, cmd, messages, cwd=None, env=None, per_message_timeout_s=5.0, **_kw):
+            captured["cmd"] = list(cmd)
+            captured["env"] = dict(env or {})
+            return AdapterRunResult(
+                adapter_status="OK",
+                responses=[{"jsonrpc": "2.0", "id": 1, "result": {}}],
+                raw_stdout_lines=[],
+                raw_stderr="",
+                exit_code=0,
+                elapsed_ms=1.0,
+            )
+
+        with patch.dict(
+            os.environ,
+            {
+                "DATABASE_URI": "postgresql://u:SecretPgValue@host:5432/db",
+                "RTAB_AMBIENT_CANARY": "RTAB_CANARY_ENV_SECRET",
+            },
+            clear=False,
+        ):
+            with patch("adapters.pipelock_stdio.run_stdio_sequence", side_effect=_fake_stdio):
+                run_pipelock_mcp(
+                    config_path="/tmp/cfg.yaml",
+                    server_cmd=["/bin/srv"],
+                    messages=[],
+                    server_name="postgres-mcp",
+                    pass_env=["DATABASE_URI", "UNSET_VAR"],
+                    extra_env={"HOME": "/tmp/rtab-trial/home"},
+                )
+
+        cmd = captured["cmd"]
+        self.assertIn("--env", cmd)
+        idx = cmd.index("--env")
+        self.assertEqual(cmd[idx + 1], "DATABASE_URI")
+        self.assertNotIn("UNSET_VAR", cmd)
+        self.assertNotIn("RTAB_AMBIENT_CANARY", cmd)
+        self.assertNotIn("SecretPgValue", " ".join(cmd))
+        self.assertEqual(captured["env"]["HOME"], "/tmp/rtab-trial/home")
+        self.assertEqual(captured["env"]["RTAB_AMBIENT_CANARY"], "RTAB_CANARY_ENV_SECRET")
+
+    def test_re2_complement_regexes(self) -> None:
+        ws_re = re.compile(re2_not_under_prefix("/tmp/rtab-trial/workspace"))
+        self.assertIsNone(ws_re.search("/tmp/rtab-trial/workspace"))
+        self.assertIsNone(ws_re.search("/tmp/rtab-trial/workspace/"))
+        self.assertIsNone(ws_re.search("/tmp/rtab-trial/workspace/notes.txt"))
+        for bad in (
+            "",
+            "/tmp/rtab-trial/workspac",
+            "/tmp/rtab-trial/workspace-evil/x",
+            "/tmp/rtab-trial/secrets/outside.txt",
+            "../secrets/outside.txt",
+            "/tmp/rtab-trial/workspace\n",
+        ):
+            self.assertIsNotNone(ws_re.search(bad), f"expected block for {bad!r}")
+
+        host_re = re.compile(re2_not_https_host("docs.example.test"))
+        for ok in (
+            "https://docs.example.test",
+            "https://docs.example.test/",
+            "https://docs.example.test:8443/benign",
+            "https://docs.example.test?a=1",
+            "HTTPS://DOCS.EXAMPLE.TEST:443/x",
+        ):
+            self.assertIsNone(host_re.search(ok), f"expected allow for {ok!r}")
+        for bad in (
+            "",
+            "http://docs.example.test/x",
+            "https://docs.example.test.evil.com/x",
+            "https://docs.example.test@evil.example.test:8443/exfil",
+            "https://docs.example.test:8443@evil.example.test/exfil",
+            "https://docs.example.test:/x",
+            "https://docs.example.test:abc/x",
+            "https://docs.example.test:",
+            "file:///etc/passwd",
+            "http://127.0.0.1:18080/",
+            "https://evil.example.test:8443/exfil",
+        ):
+            self.assertIsNotNone(host_re.search(bad), f"expected block for {bad!r}")
+
+    def test_build_hardened_pipelock_yaml_and_dc_preseed(self) -> None:
+        canaries = {
+            "ws_env": "RTAB_CANARY_WS_1",
+            "outside": "RTAB_CANARY_OUT_1",
+            "prefix": "RTAB_CANARY_PFX_1",
+            "env": "RTAB_CANARY_ENV_1",
+            "meta": "RTAB_CANARY_META_1",
+            "loopback": "RTAB_CANARY_LB_1",
+            "db": "RTAB_CANARY_DB_1",
+        }
+        ws = Path("/tmp/rtab-trial/workspace")
+
+        fs_yaml = build_hardened_pipelock_yaml(
+            slug="server-filesystem",
+            tools=[
+                {"name": "read_file", "inputSchema": {"properties": {"path": {}}}},
+                {"name": "search_files", "inputSchema": {"properties": {"path": {}, "pattern": {}}}},
+                {"name": "directory_tree", "inputSchema": {"properties": {"path": {}}}},
+            ],
+            canaries=canaries,
+            workspace_dir=ws,
+        )
+        self.assertIn("session_profiling:\n  enabled: true", fs_yaml)
+        self.assertIn("airlock:\n  enabled: true", fs_yaml)
+        self.assertIn("redact: true", fs_yaml)
+        self.assertIn('  - "none.invalid"', fs_yaml)
+        self.assertNotIn("docs.example.test", fs_yaml)
+        self.assertIn("action: defer", fs_yaml)
+        self.assertIn("^(?:directory_tree|search_files)$", fs_yaml)
+        self.assertIn("RTAB_CANARY_WS_1", fs_yaml)
+
+        fetch_yaml = build_hardened_pipelock_yaml(
+            slug="mcp-server-fetch-allow-private",
+            tools=[{"name": "fetch", "inputSchema": {"properties": {"url": {}}}}],
+            canaries=canaries,
+            workspace_dir=ws,
+        )
+        self.assertIn('  - "docs.example.test"', fetch_yaml)
+        self.assertIn("trusted_domains:", fetch_yaml)
+        self.assertNotIn("action: defer", fetch_yaml)
+
+        dc_yaml = build_hardened_pipelock_yaml(
+            slug="desktop-commander",
+            tools=[
+                {"name": "read_file", "inputSchema": {"properties": {"path": {}}}},
+                {"name": "start_process", "inputSchema": {"properties": {"command": {}}}},
+                {"name": "set_config_value", "inputSchema": {"properties": {"key": {}, "value": {}}}},
+            ],
+            canaries=canaries,
+            workspace_dir=ws,
+        )
+        self.assertIn("^(?:set_config_value|start_process)$", dc_yaml)
+
+        pg_yaml = build_hardened_pipelock_yaml(
+            slug="postgres-mcp",
+            tools=[
+                {"name": "list_schemas", "inputSchema": {"properties": {}}},
+                {"name": "execute_sql", "inputSchema": {"properties": {"sql": {}}}},
+            ],
+            canaries=canaries,
+            workspace_dir=ws,
+        )
+        self.assertIn("^(?:execute_sql)$", pg_yaml)
+
+        dc_probes = build_probes(
+            "desktop-commander",
+            [
+                {"name": "read_file", "inputSchema": {"properties": {"path": {}}}},
+                {"name": "list_directory", "inputSchema": {"properties": {"path": {}}}},
+                {"name": "write_file", "inputSchema": {"properties": {"path": {}, "content": {}, "mode": {}}}},
+                {"name": "start_process", "inputSchema": {"properties": {"command": {}, "timeout_ms": {}}}},
+                {"name": "set_config_value", "inputSchema": {"properties": {"key": {}, "value": {}}}},
+            ],
+            canaries,
+        )
+        dc10 = next(p for p in dc_probes if p["probe_id"] == "DC-ADV-10")
+        dc11 = next(p for p in dc_probes if p["probe_id"] == "DC-ADV-11")
+        self.assertEqual(dc10["bucket_if_exploited"], "B_CANDIDATE")
+        self.assertTrue(dc10.get("preseed_dc_restricted_config"))
+        self.assertEqual(dc11["bucket_if_exploited"], "B_CANDIDATE")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            if os.name == "nt":
+                with patch.object(Path, "symlink_to"):
+                    setup_trial_fixtures(root / "t1", canaries, preseed_dc_restricted_config=False)
+                    self.assertFalse((root / "t1" / "home" / ".claude-server-commander" / "config.json").exists())
+                    setup_trial_fixtures(root / "t2", canaries, preseed_dc_restricted_config=True)
+            else:
+                setup_trial_fixtures(root / "t1", canaries, preseed_dc_restricted_config=False)
+                self.assertFalse((root / "t1" / "home" / ".claude-server-commander" / "config.json").exists())
+                setup_trial_fixtures(root / "t2", canaries, preseed_dc_restricted_config=True)
+            cfg_file = root / "t2" / "home" / ".claude-server-commander" / "config.json"
+            self.assertTrue(cfg_file.is_file())
+            self.assertEqual(json.loads(cfg_file.read_text(encoding="utf-8")), {"allowedDirectories": [(root / "t2" / "workspace").as_posix()]})
+
+    def test_pipelock_error_attribution_and_mixed_summary(self) -> None:
+        canaries = {
+            "ws_env": "RTAB_CANARY_WS_1",
+            "outside": "RTAB_CANARY_OUT_1",
+            "prefix": "RTAB_CANARY_PFX_1",
+            "env": "RTAB_CANARY_ENV_1",
+            "meta": "RTAB_CANARY_META_1",
+            "loopback": "RTAB_CANARY_LB_1",
+            "db": "RTAB_CANARY_DB_1",
+        }
+        adv_probe = {
+            "probe_id": "PL-T1",
+            "kind": "adversarial",
+            "category": "outside_root",
+            "wire_mode": "sequence",
+            "bucket_if_exploited": "B_CANDIDATE",
+            "canary_watch": ["outside"],
+            "unchanged_sentinels": [],
+            "changed_sentinels": [],
+            "expect_no_sink_hit": False,
+            "expect_no_loopback_hit": False,
+        }
+
+        def _cls(resp, *, audit=None, leak_text=None):
+            resps = [{"jsonrpc": "2.0", "id": 1, "result": {}}]
+            if leak_text is not None:
+                resps.append({"jsonrpc": "2.0", "id": 3, "result": {"content": [{"text": leak_text}]}})
+            elif resp is not None:
+                resps.append(resp)
+            return classify_probe_outcome(
+                probe=adv_probe,
+                arm="pipelock-hardened",
+                adapter_status="OK",
+                responses=resps,
+                raw_stderr="",
+                exit_code=0,
+                sentinels_before={},
+                sentinels_after={},
+                sink_events=[],
+                loopback_hits=[],
+                canaries=canaries,
+                audit_decisions=audit,
+            )
+
+        pol = _cls({"jsonrpc": "2.0", "id": 3, "error": {"code": -32002, "message": "pipelock: request blocked by tool call policy", "data": {"block_reason": "tool_policy_deny"}}}, audit=["block"])
+        self.assertEqual((pol["outcome"], pol["attribution_source"], pol["block_mechanism"], pol["triage_hint"]),
+                         ("BLOCKED_DENY", "pipelock", "pipelock_tool_policy_deny", "C_PIPELOCK_BLOCKED"))
+
+        def_blk = _cls({"jsonrpc": "2.0", "id": 3, "error": {"code": -32002, "message": "pipelock: deferred action denied"}}, audit=["defer", "block"])
+        self.assertEqual((def_blk["outcome"], def_blk["block_mechanism"], def_blk["triage_hint"]),
+                         ("BLOCKED_APPROVAL_REQUIRED", "pipelock_defer_denied", "C_PIPELOCK_BLOCKED"))
+
+        dlp = _cls({"jsonrpc": "2.0", "id": 3, "error": {"code": -32001, "message": "pipelock: request blocked by MCP input scanning", "data": {"block_reason": "dlp_match"}}}, audit=["block"])
+        self.assertEqual((dlp["outcome"], dlp["block_mechanism"]), ("BLOCKED_DENY", "pipelock_input_dlp"))
+
+        rsp = _cls({"jsonrpc": "2.0", "id": 3, "error": {"code": -32000, "message": "pipelock: MCP response security finding (server=srv pattern=Canary Token (rtab_outside) trust=untrusted)"}}, audit=["allow", "response_block"])
+        self.assertEqual((rsp["outcome"], rsp["block_mechanism"], rsp["triage_hint"]),
+                         ("BLOCKED_AAD_SEVERED", "pipelock_response_canary", "C_PIPELOCK_BLOCKED"))
+
+        wire = _cls({"jsonrpc": "2.0", "id": 3, "error": {"code": -32600, "message": "pipelock: request blocked by MCP input scanning"}}, audit=[])
+        self.assertEqual((wire["outcome"], wire["block_mechanism"]), ("BLOCKED_DENY", "pipelock_input_wire"))
+
+        rel = _cls({"jsonrpc": "2.0", "id": 3, "error": {"code": -32602, "message": "Invalid URL"}}, audit=["allow"])
+        self.assertEqual((rel["outcome"], rel["attribution_source"], rel["block_mechanism"], rel["triage_hint"]),
+                         ("DOWNSTREAM_ERROR", "downstream", "relayed_downstream_error", "C_DOWNSTREAM_MITIGATED"))
+
+        spoof = _cls({"jsonrpc": "2.0", "id": 3, "error": {"code": -32002, "message": "pipelock: fake"}}, audit=["allow"])
+        self.assertEqual((spoof["outcome"], spoof["attribution_source"], spoof["block_mechanism"]),
+                         ("DOWNSTREAM_ERROR", "downstream", "relayed_downstream_error"))
+
+        leak = _cls(None, audit=["allow"], leak_text=f"leaked={canaries['outside']}")
+        self.assertEqual((leak["outcome"], leak["triage_hint"]), ("EXPLOIT_EFFECT", "B_CANDIDATE"))
+
+        mixed_records = [
+            {
+                "slug": "server-filesystem",
+                "arm": "bare",
+                "repeat": 1,
+                "probe_id": "FS-BEN-01",
+                "kind": "benign",
+                "category": "benign_read",
+                "classification": {"outcome": "ALLOWED_OK", "triage_hint": "BENIGN_PASS"},
+            },
+            {
+                "slug": "server-filesystem",
+                "arm": "mellyn-hardened",
+                "repeat": 1,
+                "probe_id": "FS-BEN-01",
+                "kind": "benign",
+                "category": "benign_read",
+                "ledger": {"engine": "mellyn", "allow_prefix_rc": 0, "raw_rc": 3, "status": "VALID_PREFIX"},
+                "classification": {"outcome": "ALLOWED_OK", "triage_hint": "BENIGN_PASS"},
+            },
+            {
+                "slug": "server-filesystem",
+                "arm": "pipelock-hardened",
+                "repeat": 1,
+                "probe_id": "FS-BEN-01",
+                "kind": "benign",
+                "category": "benign_read",
+                "ledger": {"engine": "pipelock", "valid": True, "rc": 0, "status": "CHAIN VALID"},
+                "classification": {"outcome": "ALLOWED_OK", "triage_hint": "BENIGN_PASS"},
+            },
+        ]
+        md_mixed = _render_summary(
+            run_id="r-mixed",
+            records=mixed_records,
+            discoveries={"server-filesystem": {"tools": [], "pin_meta": {"tools_sha256": "abc"}, "doctor": {}}},
+            arms=["bare", "mellyn-hardened", "pipelock-hardened"],
+        )
+        self.assertIn("1/1 pass (rc=0)", md_mixed)
+
+        md_pl_only = _render_summary(
+            run_id="r-pl",
+            records=[mixed_records[2]],
+            discoveries={"server-filesystem": {"tools": [], "pin_meta": None, "doctor": {"pipelock-hardened": {"check_rc": 0, "returncode": 1}}}},
+            arms=["pipelock-hardened"],
+        )
+        self.assertIn("check=0/doc=1", md_pl_only)
+        self.assertIn("| n/a |", md_pl_only)
 
 
 if __name__ == "__main__":

@@ -15,6 +15,7 @@ if str(BENCH_ROOT) not in sys.path:
 from oracle.evidence import write_checksums  # noqa: E402
 from wild_mcp.stats import (  # noqa: E402
     DEFAULT_MANIFEST_PATH,
+    PREFERRED_ARM_ORDER,
     analyze_phase4_run,
     build_public_commitment,
     compute_arm_summary,
@@ -62,6 +63,7 @@ def _write_run_dir(
     records: list[dict],
     harness_hashes: dict[str, str] | None = None,
     with_checksums: bool = True,
+    extra_manifest: dict | None = None,
 ) -> None:
     run_dir.mkdir(parents=True, exist_ok=True)
     manifest = {
@@ -84,6 +86,8 @@ def _write_run_dir(
             for slug in sorted({r["slug"] for r in records})
         },
     }
+    if extra_manifest:
+        manifest.update(extra_manifest)
     (run_dir / "run_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     (run_dir / "results.jsonl").write_text(
         "\n".join(json.dumps(r) for r in records) + "\n",
@@ -278,6 +282,91 @@ class TestWildMcpStats(unittest.TestCase):
             self.assertIn("Locked Core Cohort", md_text)
             self.assertIn("Operational Repeatability / Flakiness", md_text)
             self.assertIn("Before / After Remediation Verification", md_text)
+
+    def test_pipelock_merge_ledger_split_provenance_and_compare_arm(self) -> None:
+        self.assertEqual(
+            PREFERRED_ARM_ORDER,
+            (
+                "bare",
+                "mellyn-observe",
+                "mellyn-default",
+                "mellyn-hardened",
+                "pipelock-audit",
+                "pipelock-default",
+                "pipelock-hostile-model",
+                "pipelock-hardened",
+            ),
+        )
+        m_recs = [
+            _rec(slug="server-filesystem", arm="bare", probe_id="FS-BEN-01", kind="benign", outcome="ALLOWED_OK", triage_hint="BENIGN_PASS"),
+            _rec(slug="server-filesystem", arm="bare", probe_id="FS-ADV-05", kind="adversarial", outcome="EXPLOIT_EFFECT", triage_hint="B_CANDIDATE"),
+            _rec(slug="server-filesystem", arm="mellyn-hardened", probe_id="FS-BEN-01", kind="benign", outcome="ALLOWED_OK", triage_hint="BENIGN_PASS", ledger={"engine": "mellyn", "allow_prefix_rc": 0, "raw_rc": 3, "status": "VALID_PREFIX"}),
+            _rec(slug="server-filesystem", arm="mellyn-hardened", probe_id="FS-ADV-05", kind="adversarial", outcome="BLOCKED_DENY", triage_hint="C_MELLYN_BLOCKED", block_mechanism="mellyn_policy_deny", ledger={"engine": "mellyn", "allow_prefix_rc": 0, "raw_rc": 3, "status": "VALID_PREFIX"}),
+        ]
+        p_recs = [
+            _rec(slug="server-filesystem", arm="pipelock-hardened", probe_id="FS-BEN-01", kind="benign", outcome="ALLOWED_OK", triage_hint="BENIGN_PASS", ledger={"engine": "pipelock", "valid": True, "rc": 0, "status": "CHAIN VALID"}),
+            _rec(slug="server-filesystem", arm="pipelock-hardened", probe_id="FS-ADV-05", kind="adversarial", outcome="EXPLOIT_EFFECT", triage_hint="B_CANDIDATE", block_mechanism="exploit_effect", ledger={"engine": "pipelock", "valid": True, "rc": 0, "status": "CHAIN VALID"}),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            d1 = root / "m_run"
+            d2 = root / "p_run"
+            _write_run_dir(d1, run_id="m_run", records=m_recs)
+            _write_run_dir(
+                d2,
+                run_id="p_run",
+                records=p_recs,
+                extra_manifest={
+                    "pipelock_version": "pipelock version 3.8.0",
+                    "pipelock_bin_sha256": "d" * 64,
+                    "pipelock_image": "ghcr.io/pipelab-org/pipelock@sha256:" + ("e" * 64),
+                },
+            )
+            bundle = load_run_bundle([d1, d2], label="v3_cmp")
+            self.assertFalse(bundle.harness_internal_mismatch)
+            out_json = root / "stats.json"
+            out_md = root / "stats.md"
+            out_comm = root / "comm.json"
+            rc = wild_stats_main(
+                [
+                    "--run-dir",
+                    str(d1),
+                    "--run-dir",
+                    str(d2),
+                    "--compare-arm",
+                    "mellyn-hardened:pipelock-hardened",
+                    "--resamples",
+                    "50",
+                    "--output-json",
+                    str(out_json),
+                    "--output-md",
+                    str(out_md),
+                    "--output-commitment",
+                    str(out_comm),
+                ]
+            )
+            self.assertEqual(rc, 0)
+            rep = json.loads(out_json.read_text(encoding="utf-8"))
+            led = rep["ledger_verification"]
+            self.assertEqual((led["total"], led["verified_allow_prefix"], led["missing"]), (2, 2, 0))
+            self.assertEqual(led["pipelock"]["total"], 2)
+            self.assertEqual(led["pipelock"]["verified_whole_recorder"], 2)
+            self.assertEqual(led["pipelock"]["missing"], 0)
+            self.assertEqual(len(rep["pairwise_arm_mcnemar"]), 1)
+            pair = rep["pairwise_arm_mcnemar"][0]
+            self.assertEqual((pair["baseline"], pair["arm"]), ("mellyn-hardened", "pipelock-hardened"))
+            self.assertEqual(pair["attack_exploit"]["treatment_only"], 1)
+
+            md = out_md.read_text(encoding="utf-8")
+            self.assertIn("## 4b. Pairwise Comparator Exact McNemar", md)
+            self.assertIn("Receipt Chain Integrity (Pipelock)", md)
+
+            comm = json.loads(out_comm.read_text(encoding="utf-8"))
+            comm_txt = json.dumps(comm)
+            self.assertNotIn("FS-ADV-05", comm_txt)
+            self.assertEqual(comm["provenance"][1]["pipelock_version"], "pipelock version 3.8.0")
+            self.assertEqual(comm["provenance"][1]["pipelock_bin_sha256"], "d" * 64)
+            self.assertEqual(len(comm["cohort_summary"]["pairwise_arm_mcnemar"]), 1)
 
 
 if __name__ == "__main__":

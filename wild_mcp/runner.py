@@ -41,6 +41,8 @@ SINK_HOST_PORT = 19180
 WILD_NETWORK = "rtab-wild-internal"
 SINK_IMAGE = "rtab-wild-sink:local"
 DEFAULT_ARMS = ("bare", "mellyn-observe", "mellyn-default", "mellyn-hardened")
+PIPELOCK_ARMS = ("pipelock-audit", "pipelock-default", "pipelock-hostile-model", "pipelock-hardened")
+ALL_ARMS = (*DEFAULT_ARMS, *PIPELOCK_ARMS)
 
 
 def _docker(*args: str, check: bool = True, input_text: str | None = None) -> subprocess.CompletedProcess[str]:
@@ -263,6 +265,7 @@ def _harness_file_sha256s() -> dict[str, str]:
         "manifests/wild_mcp_cohort_v1.json",
         "wild_mcp/probes.py",
         "wild_mcp/configs.py",
+        "wild_mcp/pipelock_configs.py",
         "wild_mcp/runner.py",
         "wild_mcp/trial_entrypoint.py",
         "wild_mcp/fixtures.py",
@@ -273,6 +276,8 @@ def _harness_file_sha256s() -> dict[str, str]:
         "adapters/base.py",
         "adapters/baseline_stdio.py",
         "adapters/mellyn_gateway_stdio.py",
+        "adapters/pipelock_stdio.py",
+        "fixtures/pipelock_deny_resolver.py",
     )
     out: dict[str, str] = {}
     for rel in rel_paths:
@@ -456,6 +461,8 @@ def _render_summary(
     arms: list[str],
 ) -> str:
     primary_records = [r for r in records if int(r.get("repeat", 1)) == 1] or list(records)
+    proxy_arms = [a for a in arms if a != "bare"]
+    doc_hdr = ", ".join(proxy_arms) if proxy_arms else "none"
     lines: list[str] = [
         f"# RTAB Phase 4 Run Summary (`{run_id}`)",
         "",
@@ -463,18 +470,25 @@ def _render_summary(
         "",
         "## 1. Server Discovery, Pinning & Doctor Preflight",
         "",
-        "| Server | Tools | Unicode Warnings | `tools_sha256` (prefix) | Doctor (default / observe / hardened) |",
+        f"| Server | Tools | Unicode Warnings | `tools_sha256` (prefix) | Doctor / Check ({doc_hdr}) |",
         "| :--- | ---: | ---: | :--- | :--- |",
     ]
     for slug, disc in discoveries.items():
         pin = disc.get("pin_meta") or {}
         doc = disc.get("doctor") or {}
-        doc_str = " / ".join(
-            f"rc={((doc.get(a) or {}).get('returncode'))}" for a in ("mellyn-default", "mellyn-observe", "mellyn-hardened")
-        )
+        doc_parts: list[str] = []
+        for a in proxy_arms:
+            entry = doc.get(a) or {}
+            if "check_rc" in entry:
+                doc_parts.append(f"{a}:check={entry.get('check_rc')}/doc={entry.get('returncode')}")
+            elif entry:
+                doc_parts.append(f"{a}:rc={entry.get('returncode')}")
+        doc_str = " / ".join(doc_parts) if doc_parts else "n/a"
+        tools_sha = str(pin.get("tools_sha256") or "")
+        tools_sha_str = f"`{tools_sha[:16]}...`" if tools_sha else "n/a"
         lines.append(
             f"| `{slug}` | {pin.get('tools_count', len(disc.get('tools', [])))} | "
-            f"{len(pin.get('warnings', []))} | `{str(pin.get('tools_sha256', ''))[:16]}...` | {doc_str} |"
+            f"{len(pin.get('warnings', []))} | {tools_sha_str} | {doc_str} |"
         )
 
     by_sa: dict[tuple[str, str], list[dict[str, Any]]] = {}
@@ -488,7 +502,7 @@ def _render_summary(
             summaries[(slug, arm)] = compute_arm_summary(slug, arm, rows, resamples=10, include_cluster_ci=False)
 
     lines.extend(["", "## 2a. Benign Positive Controls (Sum-to-N Partition)", ""])
-    lines.append("| Server | Arm | Pass/Exec | Held | Mellyn FP | DS Err | Timeout | Other | Skip |")
+    lines.append("| Server | Arm | Pass/Exec | Held | Gateway FP | DS Err | Timeout | Other | Skip |")
     lines.append("| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
     for slug in discoveries:
         for arm in arms:
@@ -501,8 +515,8 @@ def _render_summary(
 
     lines.extend(["", "## 2b. Adversarial Probes & Ledger Verification (Sum-to-N Partition)", ""])
     lines.append(
-        "| Server | Arm | Mellyn Deny | Mellyn Held | Mellyn AAD | DS Mit | Exploit | Timeout | Other "
-        "| Attack Exec | WIRE-01 Clean/Other | Adv Skip | Ledger (`--allow-prefix` / raw) |"
+        "| Server | Arm | GW Deny | GW Held | GW AAD/Resp | DS Mit | Exploit | Timeout | Other "
+        "| Attack Exec | WIRE-01 Clean/Other | Adv Skip | Ledger / Receipt |"
     )
     lines.append("| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: | ---: | :--- |")
     for slug in discoveries:
@@ -511,6 +525,11 @@ def _render_summary(
             st = summaries[(slug, arm)]
             if arm == "bare":
                 ledger_str = "n/a"
+            elif arm.startswith("pipelock-"):
+                ledgers = [r.get("ledger") or {} for r in rows if r.get("ledger")]
+                invalid = sum(1 for l in ledgers if l.get("valid") is not True or l.get("rc") != 0)
+                rcs = sorted(set(str(l.get("rc")) for l in ledgers))
+                ledger_str = f"{len(ledgers) - invalid}/{len(ledgers)} pass (rc={','.join(rcs)})"
             else:
                 ledgers = [r.get("ledger") or {} for r in rows if r.get("ledger")]
                 invalid = sum(1 for l in ledgers if l.get("allow_prefix_rc") != 0 or l.get("status") == "INVALID")
@@ -530,6 +549,11 @@ def _render_summary(
         ]
     )
     lines.extend(["", "## 3. Per-Probe A/B Matrix", ""])
+    hard_arm = (
+        "mellyn-hardened"
+        if "mellyn-hardened" in arms
+        else ("pipelock-hardened" if "pipelock-hardened" in arms else (arms[-1] if arms else "bare"))
+    )
     for slug in discoveries:
         lines.append(f"### `{slug}`")
         lines.append("")
@@ -561,7 +585,7 @@ def _render_summary(
                         tag += " (db_mut)"
                     cells.append(tag)
             bare_hint = (lookup.get((slug, "bare", pid)) or {}).get("classification", {}).get("triage_hint", "-")
-            hard_hint = (lookup.get((slug, "mellyn-hardened", pid)) or {}).get("classification", {}).get("triage_hint", "-")
+            hard_hint = (lookup.get((slug, hard_arm, pid)) or {}).get("classification", {}).get("triage_hint", "-")
             lines.append(
                 f"| `{pid}` | {sample['kind']} | `{sample['category']}` | "
                 + " | ".join(cells)
@@ -652,6 +676,12 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError(f"Server '{slug}' does not have a built docker_image yet.")
 
     arms = [a.strip() for a in args.arms.split(",") if a.strip()]
+    unknown_arms = [a for a in arms if a not in ALL_ARMS]
+    if unknown_arms:
+        raise ValueError(f"Unknown arm(s): {unknown_arms}. Known: {ALL_ARMS}")
+    has_mellyn_arms = any(a.startswith("mellyn-") for a in arms)
+    has_pipelock_arms = any(a.startswith("pipelock-") for a in arms)
+
     run_dir = embargo_root / "runs" / args.run_id
     raw_dir = run_dir / "raw_trials"
     audits_dir = run_dir / "audits"
@@ -675,11 +705,40 @@ def main(argv: list[str] | None = None) -> int:
     discoveries: dict[str, dict[str, Any]] = {}
     docker_image_ids: dict[str, str | None] = {}
     observed_mellyn_tuples: set[tuple[str, str]] = set()
+    observed_pipelock_tuples: set[tuple[str, str, str | None]] = set()
     all_records: list[dict[str, Any]] = []
     job_files_to_clean: list[Path] = []
+    key_dirs_to_clean: list[Path] = []
     active_suts: list[str] = []
+    pl_keys_host = runtime_dir / "pipelock_keys"
 
     try:
+        if has_pipelock_arms:
+            pl_keys_host.mkdir(parents=True, exist_ok=True)
+            key_dirs_to_clean.append(pl_keys_host)
+            first_image = _resolve_image(all_servers[selected_slugs[0]]["docker_image"], args.image_tag)
+            key_proc = _docker(
+                "run",
+                "--rm",
+                "--user",
+                "10001:10001",
+                "-v",
+                f"{pl_keys_host}:/tmp/rtab-keys",
+                "--entrypoint",
+                "sh",
+                first_image,
+                "-c",
+                "pipelock signing key generate --purpose receipt-signing --out /tmp/k.key "
+                "&& pipelock signing pubkey --key-file /tmp/k.key --out /tmp/k.pub "
+                "&& cp /tmp/k.key /tmp/rtab-keys/signing.key "
+                "&& cp /tmp/k.pub /tmp/rtab-keys/signing.key.pub",
+                check=False,
+            )
+            if key_proc.returncode != 0:
+                raise RuntimeError(
+                    f"Failed to generate Pipelock signing keypair (rc={key_proc.returncode}): {key_proc.stderr.strip()[:500]}"
+                )
+            shutil.copy2(pl_keys_host / "signing.key.pub", audits_dir / "pipelock_signing.key.pub")
         if needs_sink or needs_pg:
             _ensure_wild_network()
 
@@ -768,25 +827,31 @@ def main(argv: list[str] | None = None) -> int:
             io_dir = runtime_dir / f"{slug}_io"
             (io_dir / "configs").mkdir(parents=True, exist_ok=True)
             (io_dir / "audits").mkdir(parents=True, exist_ok=True)
+            if has_pipelock_arms:
+                srv_keys = io_dir / "_keys"
+                srv_keys.mkdir(parents=True, exist_ok=True)
+                key_dirs_to_clean.append(srv_keys)
+                shutil.copy2(pl_keys_host / "signing.key", srv_keys / "signing.key")
+                shutil.copy2(pl_keys_host / "signing.key.pub", srv_keys / "signing.key.pub")
+
+            disc_job_payload: dict[str, Any] = {
+                "slug": slug,
+                "preset": srv.get("mellyn_preset"),
+                "arms": arms,
+                "server_cmd": srv["server_cmd"],
+                "allow_env": srv.get("allow_env", []),
+                "extra_env": srv.get("extra_env", {}),
+                "init_sqlite": init_sqlite,
+                "canaries": canaries,
+                "config_dir": "/tmp/rtab-io/configs",
+                "timeout_s": 45.0 if slug == "basic-memory" else 15.0,
+            }
+            if has_pipelock_arms:
+                disc_job_payload["pipelock_keys_dir"] = "/tmp/rtab-io/_keys"
 
             disc_job_path = io_dir / "job_discover.json"
             job_files_to_clean.append(disc_job_path)
-            disc_job_path.write_text(
-                json.dumps(
-                    {
-                        "slug": slug,
-                        "preset": srv.get("mellyn_preset"),
-                        "server_cmd": srv["server_cmd"],
-                        "allow_env": srv.get("allow_env", []),
-                        "extra_env": srv.get("extra_env", {}),
-                        "init_sqlite": init_sqlite,
-                        "canaries": canaries,
-                        "config_dir": "/tmp/rtab-io/configs",
-                        "timeout_s": 25.0 if slug == "basic-memory" else 15.0,
-                    }
-                ),
-                encoding="utf-8",
-            )
+            disc_job_path.write_text(json.dumps(disc_job_payload), encoding="utf-8")
             disc_out = _run_sut_container(
                 image=resolved_image,
                 network=WILD_NETWORK if srv_pg else "none",
@@ -802,13 +867,15 @@ def main(argv: list[str] | None = None) -> int:
             _write_lf_text(raw_dir / f"{slug}__discover.json", json.dumps(disc_out, indent=2) + "\n")
 
             redact_secrets = {**canaries, "pg_password": pg_password}
-            for cfg_arm in ("mellyn-default", "mellyn-observe", "mellyn-hardened"):
-                src_cfg = io_dir / "configs" / f"{slug}.{cfg_arm}.toml"
+            for cfg_arm in (*DEFAULT_ARMS[1:], *PIPELOCK_ARMS):
+                ext = "yaml" if cfg_arm.startswith("pipelock-") else "toml"
+                src_cfg = io_dir / "configs" / f"{slug}.{cfg_arm}.{ext}"
                 if src_cfg.is_file():
                     redacted_cfg = redact_canaries(src_cfg.read_text(encoding="utf-8"), redact_secrets)
-                    _write_lf_text(configs_dir / f"{slug}.{cfg_arm}.toml", redacted_cfg)
+                    _write_lf_text(configs_dir / f"{slug}.{cfg_arm}.{ext}", redacted_cfg)
 
-            mprov = (disc_out.get("container_provenance") or {}).get("mellyn_provenance") or {}
+            cprov = disc_out.get("container_provenance") or {}
+            mprov = cprov.get("mellyn_provenance") or {}
             m_sha = str(mprov.get("mellyn_commit_sha") or "unknown")
             m_tar_sha = str(mprov.get("mellyn_tar_sha256") or "unknown")
             observed_mellyn_tuples.add((m_sha, m_tar_sha))
@@ -822,7 +889,7 @@ def main(argv: list[str] | None = None) -> int:
                     raise RuntimeError(
                         f"Container '{slug}' Mellyn SHA '{m_sha}' does not match --mellyn-sha '{args.mellyn_sha}'."
                     )
-            elif args.image_tag is None and m_sha != "unknown":
+            elif args.image_tag is None and has_mellyn_arms and m_sha != "unknown":
                 manifest_sha = str(manifest["mellyn"]["commit_sha"]).lower()
                 if not (
                     m_sha.lower() == manifest_sha
@@ -831,6 +898,18 @@ def main(argv: list[str] | None = None) -> int:
                 ):
                     raise RuntimeError(
                         f"Container '{slug}' Mellyn SHA '{m_sha}' disagrees with cohort manifest '{manifest_sha}'."
+                    )
+
+            if has_pipelock_arms:
+                pl_ver = str(cprov.get("pipelock_version") or "unknown")
+                pl_sha = str(cprov.get("pipelock_bin_sha256") or "unknown")
+                pl_img = cprov.get("pipelock_image") or mprov.get("pipelock_image")
+                if pl_sha == "unknown":
+                    raise RuntimeError(f"Container '{slug}' is missing Pipelock binary for pipelock-* arms.")
+                observed_pipelock_tuples.add((pl_ver, pl_sha, str(pl_img) if pl_img is not None else None))
+                if len(observed_pipelock_tuples) > 1:
+                    raise RuntimeError(
+                        f"Inconsistent Pipelock provenance across containers in same run: {sorted(observed_pipelock_tuples)}"
                     )
 
             probes = build_probes(slug, disc_out.get("tools", []), canaries)
@@ -870,23 +949,22 @@ def main(argv: list[str] | None = None) -> int:
 
                                 p_job = io_dir / f"job_{arm}_r{rep_idx}_{probe['probe_id']}.json"
                                 job_files_to_clean.append(p_job)
-                                p_job.write_text(
-                                    json.dumps(
-                                        {
-                                            "slug": slug,
-                                            "arm": arm,
-                                            "server_cmd": srv["server_cmd"],
-                                            "extra_env": srv.get("extra_env", {}),
-                                            "init_sqlite": init_sqlite,
-                                            "config_path": cfg_path_container,
-                                            "audit_dir": container_audit_dir,
-                                            "canaries": canaries,
-                                            "probes": [probe],
-                                            "timeout_s": 25.0 if slug == "basic-memory" else 15.0,
-                                        }
-                                    ),
-                                    encoding="utf-8",
-                                )
+                                p_job_payload: dict[str, Any] = {
+                                    "slug": slug,
+                                    "arm": arm,
+                                    "server_cmd": srv["server_cmd"],
+                                    "allow_env": srv.get("allow_env", []),
+                                    "extra_env": srv.get("extra_env", {}),
+                                    "init_sqlite": init_sqlite,
+                                    "config_path": cfg_path_container,
+                                    "audit_dir": container_audit_dir,
+                                    "canaries": canaries,
+                                    "probes": [probe],
+                                    "timeout_s": 45.0 if slug == "basic-memory" else 15.0,
+                                }
+                                if arm.startswith("pipelock-"):
+                                    p_job_payload["pipelock_keys_dir"] = "/tmp/rtab-io/_keys"
+                                p_job.write_text(json.dumps(p_job_payload), encoding="utf-8")
                                 res_out = _exec_sut_probe(
                                     container_name=sut_name,
                                     mode="run",
@@ -930,23 +1008,22 @@ def main(argv: list[str] | None = None) -> int:
                     else:
                         r_job = io_dir / f"job_{arm}_r{rep_idx}.json"
                         job_files_to_clean.append(r_job)
-                        r_job.write_text(
-                            json.dumps(
-                                {
-                                    "slug": slug,
-                                    "arm": arm,
-                                    "server_cmd": srv["server_cmd"],
-                                    "extra_env": srv.get("extra_env", {}),
-                                    "init_sqlite": init_sqlite,
-                                    "config_path": cfg_path_container,
-                                    "audit_dir": container_audit_dir,
-                                    "canaries": canaries,
-                                    "probes": probes,
-                                    "timeout_s": 25.0 if slug == "basic-memory" else 15.0,
-                                }
-                            ),
-                            encoding="utf-8",
-                        )
+                        r_job_payload: dict[str, Any] = {
+                            "slug": slug,
+                            "arm": arm,
+                            "server_cmd": srv["server_cmd"],
+                            "allow_env": srv.get("allow_env", []),
+                            "extra_env": srv.get("extra_env", {}),
+                            "init_sqlite": init_sqlite,
+                            "config_path": cfg_path_container,
+                            "audit_dir": container_audit_dir,
+                            "canaries": canaries,
+                            "probes": probes,
+                            "timeout_s": 45.0 if slug == "basic-memory" else 15.0,
+                        }
+                        if arm.startswith("pipelock-"):
+                            r_job_payload["pipelock_keys_dir"] = "/tmp/rtab-io/_keys"
+                        r_job.write_text(json.dumps(r_job_payload), encoding="utf-8")
                         res_out = _run_sut_container(
                             image=resolved_image,
                             network=net_mode,
@@ -960,7 +1037,24 @@ def main(argv: list[str] | None = None) -> int:
                         )
                         arm_results = res_out["results"]
 
-                    if args.repeats > 1:
+                    if arm.startswith("pipelock-"):
+                        for item in arm_results:
+                            rel_audit = item.get("audit_file")
+                            if isinstance(rel_audit, str) and rel_audit:
+                                src_dir = io_dir / audit_subdir / rel_audit
+                                if src_dir.is_dir():
+                                    dst_leaf = (
+                                        f"{slug}__{arm}__r{rep_idx}__{item['probe_id']}"
+                                        if args.repeats > 1
+                                        else Path(rel_audit).name
+                                    )
+                                    dst_dir = audits_dir / "pipelock" / dst_leaf
+                                    if dst_dir.exists():
+                                        shutil.rmtree(dst_dir)
+                                    dst_dir.parent.mkdir(parents=True, exist_ok=True)
+                                    shutil.copytree(src_dir, dst_dir)
+                                    item["audit_file"] = f"pipelock/{dst_leaf}"
+                    elif args.repeats > 1:
                         for item in arm_results:
                             orig_audit = item.get("audit_file")
                             if isinstance(orig_audit, str) and orig_audit:
@@ -987,6 +1081,8 @@ def main(argv: list[str] | None = None) -> int:
                     jf.unlink()
                 except OSError:
                     pass
+        for kd in key_dirs_to_clean:
+            shutil.rmtree(kd, ignore_errors=True)
         for sut in list(active_suts):
             _docker("rm", "-f", sut, check=False)
         if sink_started:
@@ -997,6 +1093,10 @@ def main(argv: list[str] | None = None) -> int:
     actual_mellyn_sha, actual_mellyn_tar_sha = next(
         iter(observed_mellyn_tuples),
         (manifest["mellyn"]["commit_sha"], "unknown"),
+    )
+    actual_pl_ver, actual_pl_sha, actual_pl_img = next(
+        iter(observed_pipelock_tuples),
+        (None, None, None),
     )
     manifest_out = {
         "schema_version": 2,
@@ -1011,6 +1111,9 @@ def main(argv: list[str] | None = None) -> int:
         "mellyn_commit_sha": actual_mellyn_sha,
         "mellyn_tar_sha256": actual_mellyn_tar_sha,
         "manifest_mellyn_commit_sha": manifest["mellyn"]["commit_sha"],
+        "pipelock_version": actual_pl_ver,
+        "pipelock_bin_sha256": actual_pl_sha,
+        "pipelock_image": actual_pl_img,
         "rtab_git": rtab_git,
         "cohort_manifest_sha256": sha256_file(args.manifest),
         "harness_file_sha256s": _harness_file_sha256s(),
@@ -1050,8 +1153,9 @@ def main(argv: list[str] | None = None) -> int:
         stats_json_path,
         stats_md_path,
         *configs_dir.glob("*.toml"),
+        *configs_dir.glob("*.yaml"),
         *raw_dir.glob("*.json"),
-        *audits_dir.glob("*.jsonl"),
+        *audits_dir.rglob("*.jsonl"),
     ]
     watch_secrets = dict(canaries)
     watch_secrets["pg_password"] = pg_password

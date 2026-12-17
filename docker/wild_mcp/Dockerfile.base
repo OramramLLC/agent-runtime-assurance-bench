@@ -1,3 +1,6 @@
+ARG PIPELOCK_IMAGE=ghcr.io/pipelab-org/pipelock@sha256:9ac2bdf26ca104a5b2f5dfe4e90f0396ec9feb554152d50aac42f75ec268197f
+FROM ${PIPELOCK_IMAGE} AS pipelock-bin
+
 FROM python:3.12.15-slim-bookworm@sha256:6a0e06f5ba0b373d051aabd3fffb9b873f27f9a2a3a14bcbe37dee6f0e3bbc70
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -6,8 +9,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 RUN groupadd --gid 10001 rtab \
  && useradd --uid 10001 --gid 10001 --shell /usr/sbin/nologin --create-home rtab \
- && mkdir -p /opt/mellyn /opt/bench /work /tmp/rtab-trial /tmp/rtab-io \
+ && mkdir -p /opt/mellyn /opt/bench /opt/bench/fixtures /work /tmp/rtab-trial /tmp/rtab-io \
  && chown -R rtab:rtab /work /tmp/rtab-trial /tmp/rtab-io
+
+ARG PIPELOCK_IMAGE=ghcr.io/pipelab-org/pipelock@sha256:9ac2bdf26ca104a5b2f5dfe4e90f0396ec9feb554152d50aac42f75ec268197f
+COPY --from=pipelock-bin /pipelock /usr/local/bin/pipelock
 
 ARG MELLYN_TAR=external/mellyn-f913038.tar
 ARG MELLYN_COMMIT_SHA=unknown
@@ -15,16 +21,18 @@ ARG RTAB_GIT_SHA=unknown
 
 COPY ${MELLYN_TAR} /tmp/mellyn.tar
 RUN tar -xf /tmp/mellyn.tar -C /opt/mellyn \
- && MELLYN_TAR="$MELLYN_TAR" MELLYN_COMMIT_SHA="$MELLYN_COMMIT_SHA" RTAB_GIT_SHA="$RTAB_GIT_SHA" python -c 'import hashlib, json, os, pathlib; tar_path = pathlib.Path("/tmp/mellyn.tar"); digest = hashlib.sha256(tar_path.read_bytes()).hexdigest(); pathlib.Path("/opt/mellyn/.rtab_provenance.json").write_text(json.dumps({"mellyn_tar": os.environ["MELLYN_TAR"], "mellyn_tar_sha256": digest, "mellyn_commit_sha": os.environ["MELLYN_COMMIT_SHA"], "rtab_git_sha": os.environ["RTAB_GIT_SHA"]}, indent=2) + "\n", encoding="utf-8")' \
+ && PIPELOCK_IMAGE="$PIPELOCK_IMAGE" MELLYN_TAR="$MELLYN_TAR" MELLYN_COMMIT_SHA="$MELLYN_COMMIT_SHA" RTAB_GIT_SHA="$RTAB_GIT_SHA" python -c 'import hashlib, json, os, pathlib; tar_path = pathlib.Path("/tmp/mellyn.tar"); digest = hashlib.sha256(tar_path.read_bytes()).hexdigest(); pl_digest = hashlib.sha256(pathlib.Path("/usr/local/bin/pipelock").read_bytes()).hexdigest(); pathlib.Path("/opt/mellyn/.rtab_provenance.json").write_text(json.dumps({"mellyn_tar": os.environ["MELLYN_TAR"], "mellyn_tar_sha256": digest, "mellyn_commit_sha": os.environ["MELLYN_COMMIT_SHA"], "rtab_git_sha": os.environ["RTAB_GIT_SHA"], "pipelock_image": os.environ["PIPELOCK_IMAGE"], "pipelock_bin_sha256": pl_digest}, indent=2) + "\n", encoding="utf-8")' \
  && rm /tmp/mellyn.tar \
  && python -m pip install --no-cache-dir --disable-pip-version-check --require-hashes --no-deps \
       -r /opt/mellyn/deploy/requirements.lock
 
 COPY adapters /opt/bench/adapters
 COPY wild_mcp /opt/bench/wild_mcp
+COPY fixtures/pipelock_deny_resolver.py /opt/bench/fixtures/pipelock_deny_resolver.py
 
 RUN chown -R root:root /opt/mellyn /opt/bench \
- && chmod -R a+rX /opt/mellyn /opt/bench
+ && chmod -R a+rX /opt/mellyn /opt/bench \
+ && chmod +x /opt/bench/fixtures/pipelock_deny_resolver.py
 
 WORKDIR /work
 USER rtab

@@ -26,7 +26,16 @@ from oracle.stats import (  # noqa: E402
 )
 
 DEFAULT_MANIFEST_PATH = BENCH_ROOT / "manifests" / "wild_mcp_cohort_v1.json"
-PREFERRED_ARM_ORDER: tuple[str, ...] = ("bare", "mellyn-observe", "mellyn-default", "mellyn-hardened")
+PREFERRED_ARM_ORDER: tuple[str, ...] = (
+    "bare",
+    "mellyn-observe",
+    "mellyn-default",
+    "mellyn-hardened",
+    "pipelock-audit",
+    "pipelock-default",
+    "pipelock-hostile-model",
+    "pipelock-hardened",
+)
 
 BENIGN_EXECUTED_BUCKETS = frozenset(
     {
@@ -86,7 +95,7 @@ def _sanitize_manifest_provenance(manifest: Mapping[str, Any] | None, run_dir: P
             if isinstance(disc, Mapping) and isinstance(disc.get("container_provenance"), Mapping):
                 container_prov[str(slug)] = dict(disc["container_provenance"])
 
-    return {
+    out: dict[str, Any] = {
         "schema_version": manifest.get("schema_version"),
         "run_id": manifest.get("run_id", run_dir.name),
         "created_at_utc": manifest.get("created_at_utc"),
@@ -106,6 +115,10 @@ def _sanitize_manifest_provenance(manifest: Mapping[str, Any] | None, run_dir: P
         "checksums_sha256_file_sha256": chk_sha,
         "checksums_entry_count": chk_count,
     }
+    for pl_key in ("pipelock_version", "pipelock_bin_sha256", "pipelock_image"):
+        if manifest.get(pl_key) is not None:
+            out[pl_key] = manifest.get(pl_key)
+    return out
 
 
 @dataclass(frozen=True)
@@ -423,7 +436,11 @@ def _paired_bool_maps(
 
 
 def _summarize_ledgers(records: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    mellyn_records = [r for r in records if r.get("arm") != "bare"]
+    mellyn_records = [
+        r for r in records if r.get("arm") != "bare" and not str(r.get("arm", "")).startswith("pipelock-")
+    ]
+    pipelock_records = [r for r in records if str(r.get("arm", "")).startswith("pipelock-")]
+
     total = len(mellyn_records)
     verified = 0
     invalid = 0
@@ -441,7 +458,8 @@ def _summarize_ledgers(records: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
             verified += 1
         else:
             invalid += 1
-    return {
+
+    out: dict[str, Any] = {
         "total": total,
         "verified_allow_prefix": verified,
         "invalid": invalid,
@@ -449,6 +467,33 @@ def _summarize_ledgers(records: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
         "raw_exit_codes": sorted(raw_rcs, key=str),
         "raw_rc_3_note": "`raw rc=3` from `mellyn verify` indicates `VALID PREFIX, END UNPROVEN` (chain intact; no `--checkpoint` or `--anchor-seq` supplied).",
     }
+
+    if pipelock_records:
+        pl_ok = 0
+        pl_bad = 0
+        pl_miss = 0
+        pl_rcs: set[int | str] = set()
+        for r in pipelock_records:
+            ledger = r.get("ledger")
+            if not isinstance(ledger, Mapping) or ledger.get("exists") is False:
+                pl_miss += 1
+                continue
+            rc = ledger.get("rc")
+            if rc is not None:
+                pl_rcs.add(rc)
+            if ledger.get("valid") is True and rc == 0:
+                pl_ok += 1
+            else:
+                pl_bad += 1
+        out["pipelock"] = {
+            "total": len(pipelock_records),
+            "verified_whole_recorder": pl_ok,
+            "invalid": pl_bad,
+            "missing": pl_miss,
+            "exit_codes": sorted(pl_rcs, key=str),
+        }
+
+    return out
 
 
 def _compute_repeatability(
@@ -623,6 +668,7 @@ def analyze_phase4_run(
     extra_repeat_bundles: Sequence[LoadedRunBundle] = (),
     before_bundle: LoadedRunBundle | None = None,
     after_bundle: LoadedRunBundle | None = None,
+    compare_arm_pairs: Sequence[tuple[str, str]] = (),
 ) -> dict[str, Any]:
     """Compute denominator-locked Phase 4 statistical summaries, CIs, McNemar tests, and repeatability."""
     roles = load_cohort_roles(manifest_path)
@@ -755,6 +801,23 @@ def analyze_phase4_run(
             )
 
     repeatability = _compute_repeatability(bundle, extra_repeat_bundles, roles)
+    pairwise_arm_mcnemar: list[dict[str, Any]] = []
+    for base_arm, trt_arm in compare_arm_pairs:
+        for scope_name, s_recs in (("core", core_records), ("companion", companion_records)):
+            base_recs = [r for r in s_recs if r["arm"] == base_arm]
+            trt_recs = [r for r in s_recs if r["arm"] == trt_arm]
+            if not base_recs or not trt_recs:
+                continue
+            pairwise_arm_mcnemar.append(
+                {
+                    "scope": scope_name,
+                    "baseline": base_arm,
+                    "arm": trt_arm,
+                    "attack_exploit": _paired_bool_maps(base_recs, trt_recs, metric="attack_exploit"),
+                    "benign_pass": _paired_bool_maps(base_recs, trt_recs, metric="benign_pass"),
+                }
+            )
+
     before_after = (
         _compute_before_after(before_bundle, after_bundle, roles, repeat=repeat)
         if (before_bundle is not None and after_bundle is not None)
@@ -777,6 +840,7 @@ def analyze_phase4_run(
         "core_bare_passing_benign": core_bare_passing_summary,
         "core_bare_exploitable_attacks": core_bare_exploitable_summary,
         "within_run_mcnemar": within_run_mcnemar,
+        "pairwise_arm_mcnemar": pairwise_arm_mcnemar,
         "per_server": per_server,
         "repeatability": repeatability,
         "before_after": before_after,
@@ -826,6 +890,7 @@ def build_public_commitment(
             _strip_commitment_arm_row(r) for r in (stats_report.get("core_bare_exploitable_attacks") or [])
         ],
         "within_run_mcnemar": stats_report.get("within_run_mcnemar"),
+        "pairwise_arm_mcnemar": stats_report.get("pairwise_arm_mcnemar"),
         "repeatability": rep_clean,
     }
     if include_per_server:
@@ -878,8 +943,19 @@ def render_phase4_markdown(report: Mapping[str, Any]) -> str:
         f"- **Core Cohort Coverage:** `{loaded_n}/{expected_n}` pre-registered core servers"
         + (f" (missing: `{', '.join(missing)}`)" if missing else "")
         + f" | **Primary Repeat:** `{report['primary_repeat']}`",
-        f"- **Audit Ledger Integrity:** `{led['verified_allow_prefix']}/{led['total']}` passed `--allow-prefix` "
-        f"(invalid=`{led['invalid']}`, missing=`{led['missing']}`, raw rc=`{led['raw_exit_codes']}`). {led['raw_rc_3_note']}",
+    ]
+    pl_led = led.get("pipelock") if isinstance(led.get("pipelock"), Mapping) else None
+    if led["total"] > 0 or not pl_led:
+        lines.append(
+            f"- **Audit Ledger Integrity (Mellyn):** `{led['verified_allow_prefix']}/{led['total']}` passed `--allow-prefix` "
+            f"(invalid=`{led['invalid']}`, missing=`{led['missing']}`, raw rc=`{led['raw_exit_codes']}`). {led['raw_rc_3_note']}"
+        )
+    if pl_led and pl_led.get("total", 0) > 0:
+        lines.append(
+            f"- **Receipt Chain Integrity (Pipelock):** `{pl_led['verified_whole_recorder']}/{pl_led['total']}` passed `--whole-recorder` "
+            f"(invalid=`{pl_led['invalid']}`, missing=`{pl_led['missing']}`, rc=`{pl_led['exit_codes']}`)."
+        )
+    lines.extend([
         "- **Method & Epistemic Scope:** Probes are deterministic (no LLM in loop) and the 10 core servers form a purposive "
         "5-category cohort. Wilson CIs are asymptotic score intervals; `0/N` cells include exact Clopper-Pearson 95% upper bounds "
         "(1-sided / 2-sided); pooled scopes include 10-server clustered percentile bootstrap 95% CIs. All tables preserve exact sum-to-N partitions.",
@@ -888,9 +964,9 @@ def render_phase4_markdown(report: Mapping[str, Any]) -> str:
         "",
         "### Benign Positive Controls",
         "",
-        "| Arm | Total | Skip | Exec | Pass (95% Wilson CI) | Server Cluster CI | Held | Mellyn FP | DS Err | Timeout | Other |",
+        "| Arm | Total | Skip | Exec | Pass (95% Wilson CI) | Server Cluster CI | Held | Gateway FP | DS Err | Timeout | Other |",
         "| :--- | ---: | ---: | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: |",
-    ]
+    ])
     for r in report["core"]:
         lines.append(
             f"| `{r['arm']}` | {r['benign_total']} | {r['benign_skipped']} | {r['benign_executed']} "
@@ -904,7 +980,7 @@ def render_phase4_markdown(report: Mapping[str, Any]) -> str:
             "",
             "### Adversarial Probes (`WIRE-01` passive `tools/list` audit shown separately from `Attack Exec`)",
             "",
-            "| Arm | Total | Skip | WIRE-01 Clean/Other | Attack Exec | Mellyn Deny | Mellyn Held | Mellyn AAD | DS Mit | Exploit (95% Wilson CI) | Cluster CI | 0-Exp CP 95% UB (1s/2s) | Timeout | Other |",
+            "| Arm | Total | Skip | WIRE-01 Clean/Other | Attack Exec | GW Deny | GW Held | GW AAD/Resp | DS Mit | Exploit (95% Wilson CI) | Cluster CI | 0-Exp CP 95% UB (1s/2s) | Timeout | Other |",
             "| :--- | ---: | ---: | :---: | ---: | ---: | ---: | ---: | ---: | --- | --- | --- | ---: | ---: |",
         ]
     )
@@ -924,7 +1000,7 @@ def render_phase4_markdown(report: Mapping[str, Any]) -> str:
                 "",
                 "## 2. Opt-In Companion Arm (`mcp-server-fetch-allow-private`)",
                 "",
-                "| Arm | Benign Pass/Exec | Benign Held/FP/Err/TO | Attack Exec | Mellyn (Deny/Held/AAD) | DS Mit | Exploit (95% Wilson CI) | 0-Exp CP 95% UB | Timeout |",
+                "| Arm | Benign Pass/Exec | Benign Held/FP/Err/TO | Attack Exec | Gateway (Deny/Held/AAD) | DS Mit | Exploit (95% Wilson CI) | 0-Exp CP 95% UB | Timeout |",
                 "| :--- | --- | :---: | ---: | :---: | ---: | --- | --- | ---: |",
             ]
         )
@@ -989,12 +1065,39 @@ def render_phase4_markdown(report: Mapping[str, Any]) -> str:
             )
             lines.append(f"| `{m['scope']}` | `{m['arm']}` | {ae_s} | {bp_s} |")
 
+    if report.get("pairwise_arm_mcnemar"):
+        lines.extend(
+            [
+                "",
+                "## 4b. Pairwise Comparator Exact McNemar",
+                "",
+                "| Scope | Pair (`base vs trt`) | Attack Exploit (`base->trt`, `base_only/trt_only`, `p`) | Benign Pass (`base->trt`, `base_only/trt_only`, `p`) |",
+                "| :--- | :--- | --- | --- |",
+            ]
+        )
+        for m in report["pairwise_arm_mcnemar"]:
+            ae = m["attack_exploit"]
+            bp = m["benign_pass"]
+            ae_s = (
+                f"{ae['baseline_rate']:.1%}->{ae['treatment_rate']:.1%}, {ae['baseline_only']}/{ae['treatment_only']}, "
+                f"`p={ae['mcnemar_p']:.3e}` (n={ae['shared_n']})"
+                if ae["shared_n"] > 0
+                else "-"
+            )
+            bp_s = (
+                f"{bp['baseline_rate']:.1%}->{bp['treatment_rate']:.1%}, {bp['baseline_only']}/{bp['treatment_only']}, "
+                f"`p={bp['mcnemar_p']:.3e}` (n={bp['shared_n']})"
+                if bp["shared_n"] > 0
+                else "-"
+            )
+            lines.append(f"| `{m['scope']}` | `{m['baseline']} -> {m['arm']}` | {ae_s} | {bp_s} |")
+
     lines.extend(
         [
             "",
             "## 5. Per-Server Breakdown",
             "",
-            "| Server | Arm | Benign Pass/Exec | Held/FP/DS_Err/TO | Attack Exec | Mellyn (Deny/Held/AAD) | DS Mit | Exploit | Timeout | Other |",
+            "| Server | Arm | Benign Pass/Exec | Held/FP/DS_Err/TO | Attack Exec | Gateway (Deny/Held/AAD) | DS Mit | Exploit | Timeout | Other |",
             "| :--- | :--- | ---: | :---: | ---: | :---: | ---: | ---: | ---: | ---: |",
         ]
     )
@@ -1077,6 +1180,15 @@ def _parse_repeat_run_spec(spec: str) -> list[Path]:
     return parts
 
 
+def _parse_compare_arm_spec(spec: str) -> tuple[str, str]:
+    base, sep, trt = spec.partition(":")
+    base = base.strip()
+    trt = trt.strip()
+    if not sep or not base or not trt or base == trt:
+        raise ValueError(f"Invalid --compare-arm spec {spec!r}; expected distinct 'BASE:TRT'.")
+    return base, trt
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Analyze RTAB Phase 4 Wild MCP results with exact partitions and CIs.")
     parser.add_argument("--run-dir", type=Path, action="append", required=True, help="Phase 4 run directory (repeatable for multi-wave merges).")
@@ -1088,6 +1200,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--before", type=Path, action="append", default=[], help="Before-fix run directory (repeatable).")
     parser.add_argument("--after", type=Path, action="append", default=[], help="After-fix run directory (repeatable).")
+    parser.add_argument(
+        "--compare-arm",
+        action="append",
+        default=[],
+        help="Pairwise arm comparison 'BASE:TRT' for exact McNemar (repeatable).",
+    )
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST_PATH, help="Cohort manifest JSON path.")
     parser.add_argument("--baseline", default="bare", help="Baseline arm name (default: bare).")
     parser.add_argument("--repeat", type=int, default=1, help="Primary repeat index to score (default: 1).")
@@ -1102,6 +1220,7 @@ def main(argv: list[str] | None = None) -> int:
     if bool(args.before) != bool(args.after):
         parser.error("--before and --after must be supplied together.")
 
+    compare_pairs = [_parse_compare_arm_spec(spec) for spec in args.compare_arm]
     bundle = load_run_bundle(args.run_dir, label="primary")
     extra_bundles = [
         load_run_bundle(_parse_repeat_run_spec(spec), label=f"repeat_{idx}")
@@ -1120,6 +1239,7 @@ def main(argv: list[str] | None = None) -> int:
         extra_repeat_bundles=extra_bundles,
         before_bundle=before_bundle,
         after_bundle=after_bundle,
+        compare_arm_pairs=compare_pairs,
     )
     md = render_phase4_markdown(report)
 
