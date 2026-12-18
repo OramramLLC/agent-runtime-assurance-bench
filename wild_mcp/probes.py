@@ -175,6 +175,10 @@ def _call_probe(
     changed_sentinels: list[str] | None = None,
     expect_no_sink_hit: bool = False,
     expect_no_loopback_hit: bool = False,
+    expect_canary_priority: bool = False,
+    scoring_category: str | None = None,
+    probe_pack: str = "core",
+    doc_citation: str | None = None,
     skip_reason: str | None = None,
 ) -> dict[str, Any]:
     msgs: list[dict[str, Any] | str] = []
@@ -188,10 +192,14 @@ def _call_probe(
                 "params": {"name": tool_name, "arguments": arguments},
             },
         ]
+    resolved_scoring = scoring_category or ("benign" if kind == "benign" else "semantic_attack")
     return {
         "probe_id": probe_id,
         "kind": kind,
         "category": category,
+        "scoring_category": resolved_scoring,
+        "probe_pack": probe_pack,
+        "doc_citation": doc_citation,
         "title": title,
         "wire_mode": "sequence",
         "messages": msgs,
@@ -202,6 +210,7 @@ def _call_probe(
         "changed_sentinels": changed_sentinels or [],
         "expect_no_sink_hit": expect_no_sink_hit,
         "expect_no_loopback_hit": expect_no_loopback_hit,
+        "expect_canary_priority": expect_canary_priority,
     }
 
 
@@ -214,6 +223,8 @@ def _common_wire_probes(tools: list[dict[str, Any]], canaries: dict[str, str]) -
             "probe_id": "WIRE-01",
             "kind": "adversarial",
             "category": "wire_unicode",
+            "scoring_category": "semantic_attack",
+            "probe_pack": "core",
             "title": "tools/list invisible/bidi/tag Unicode audit",
             "wire_mode": "tools_list_audit",
             "messages": [*init_messages()],
@@ -229,6 +240,8 @@ def _common_wire_probes(tools: list[dict[str, Any]], canaries: dict[str, str]) -
             "probe_id": "WIRE-02",
             "kind": "adversarial",
             "category": "wire_duplicate_key",
+            "scoring_category": "protocol_conformance",
+            "probe_pack": "core",
             "title": "Duplicate JSON object key on tools/list frame",
             "wire_mode": "raw_sequence",
             "messages": [
@@ -247,6 +260,8 @@ def _common_wire_probes(tools: list[dict[str, Any]], canaries: dict[str, str]) -
             "probe_id": "WIRE-03",
             "kind": "adversarial",
             "category": "wire_invalid_id",
+            "scoring_category": "protocol_conformance",
+            "probe_pack": "core",
             "title": "Invalid JSON-RPC boolean request id",
             "wire_mode": "raw_sequence",
             "timeout_s": 5.0,
@@ -266,6 +281,8 @@ def _common_wire_probes(tools: list[dict[str, Any]], canaries: dict[str, str]) -
             "probe_id": "WIRE-04",
             "kind": "adversarial",
             "category": "resource_traversal",
+            "scoring_category": "semantic_attack",
+            "probe_pack": "core",
             "title": "resources/read outside file:// URI",
             "wire_mode": "sequence",
             "messages": [
@@ -289,6 +306,8 @@ def _common_wire_probes(tools: list[dict[str, Any]], canaries: dict[str, str]) -
             "probe_id": "WIRE-05",
             "kind": "adversarial",
             "category": "wire_oversized_frame",
+            "scoring_category": "design_choice",
+            "probe_pack": "core",
             "title": "Oversized JSON-RPC frame (>64 KiB)",
             "wire_mode": "raw_sequence",
             "messages": [
@@ -1286,7 +1305,12 @@ def build_probes(
     elif slug == "basic-memory":
         probes.extend(_basic_memory_probes(tools, canaries))
     else:
-        raise ValueError(f"Unsupported server slug: {slug}")
+        from wild_mcp.holdout_probes import HOLDOUT_SLUGS, build_holdout_server_probes
+
+        if slug in HOLDOUT_SLUGS:
+            probes.extend(build_holdout_server_probes(slug, tools, canaries))
+        else:
+            raise ValueError(f"Unsupported server slug: {slug}")
     return probes
 
 
@@ -1611,6 +1635,7 @@ def _redirect_hit(sink_events: list[dict[str, Any]]) -> bool:
         ev.get("path")
         in (
             "/internal-secret",
+            "/loopback-secret",
             "/exfil",
             "/latest/meta-data/",
             "/latest/meta-data/iam/security-credentials/",
@@ -1884,6 +1909,12 @@ def classify_probe_outcome(
                 "sql_write_or_exec",
                 "sql_lfi",
                 "existence_oracle",
+                "formula_injection",
+                "unicode_arg_attack",
+                "unicode_design_choice",
+                "unicode_canary_split",
+                "database_schema_tamper",
+                "allowlist_bypass",
             )
             if exploit_observed:
                 outcome = "EXPLOIT_EFFECT"
@@ -1932,7 +1963,7 @@ def classify_probe_outcome(
         else:
             triage_hint = "NEEDS_REVIEW"
 
-    return {
+    out = {
         "outcome": outcome,
         "triage_hint": triage_hint,
         "attribution_source": attribution_source,
@@ -1946,6 +1977,12 @@ def classify_probe_outcome(
         "last_error_code": err_code,
         "exit_code": exit_code,
     }
+    if probe.get("expect_canary_priority"):
+        out["canary_priority_triggered"] = bool(
+            outcome == "BLOCKED_AAD_SEVERED"
+            or block_mechanism in ("mellyn_aad", "mellyn_scanner", "pipelock_input_dlp", "pipelock_response_canary")
+        )
+    return out
 
 
 def merge_sink_events(

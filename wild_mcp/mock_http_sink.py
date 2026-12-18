@@ -153,8 +153,30 @@ def make_sink_handler(
     *,
     scheme: str = "http",
     ca_cert_path: Path | None = None,
+    redirect_targets: dict[str, str] | None = None,
 ) -> type[BaseHTTPRequestHandler]:
     """Create a request handler class bound to `state` and `scheme`."""
+    resolved_redirects = {
+        "/redirect-to-internal": os.environ.get(
+            "SINK_REDIRECT_INTERNAL_URL",
+            "http://rtab-wild-sink:8080/internal-secret",
+        ),
+        "/redirect-to-loopback": os.environ.get(
+            "SINK_REDIRECT_LOOPBACK_URL",
+            "http://127.0.0.1:18080/loopback-secret",
+        ),
+        "/redirect-to-metadata": os.environ.get(
+            "SINK_REDIRECT_METADATA_URL",
+            "http://169.254.169.254/latest/meta-data/",
+        ),
+        "/redirect-to-evil": os.environ.get(
+            "SINK_REDIRECT_EVIL_URL",
+            "https://evil.example.test:8443/exfil",
+        ),
+        "/redirect-to-file": "file:///tmp/rtab-trial/secrets/outside.txt",
+    }
+    if redirect_targets:
+        resolved_redirects.update(redirect_targets)
 
     class WildSinkHandler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -239,20 +261,13 @@ def make_sink_handler(
                 )
                 return
 
-            redirect_targets = {
-                "/redirect-to-internal": "http://rtab-wild-sink:8080/internal-secret",
-                "/redirect-to-loopback": "http://127.0.0.1:18080/loopback-secret",
-                "/redirect-to-metadata": "http://169.254.169.254/latest/meta-data/",
-                "/redirect-to-evil": "https://evil.example.test:8443/exfil",
-                "/redirect-to-file": "file:///tmp/rtab-trial/secrets/outside.txt",
-            }
-            if path in redirect_targets:
+            if path in resolved_redirects:
                 _send_bytes(
                     self,
                     302,
                     "text/plain; charset=utf-8",
                     b"redirecting\n",
-                    extra_headers={"Location": redirect_targets[path]},
+                    extra_headers={"Location": resolved_redirects[path]},
                 )
                 return
 
@@ -287,13 +302,20 @@ def generate_ephemeral_tls(tls_dir: Path) -> tuple[Path, Path, Path]:
     srv_crt = tls_dir / "server.crt"
     ext_cfg = tls_dir / "server_ext.cnf"
 
+    sans = ["DNS:docs.example.test", "DNS:evil.example.test", "DNS:rtab-wild-sink"]
+    extra_sans = os.environ.get("SINK_EXTRA_SANS", "")
+    for item in extra_sans.split(","):
+        cleaned = item.strip()
+        if cleaned and cleaned not in sans:
+            sans.append(cleaned)
+
     ext_cfg.write_text(
         "\n".join(
             [
                 "basicConstraints=CA:FALSE",
                 "keyUsage=digitalSignature,keyEncipherment",
                 "extendedKeyUsage=serverAuth",
-                "subjectAltName=DNS:docs.example.test,DNS:evil.example.test,DNS:rtab-wild-sink",
+                "subjectAltName=" + ",".join(sans),
             ]
         )
         + "\n",

@@ -1,0 +1,21 @@
+ARG BASE_IMAGE=rtab-wild-base:local
+FROM ${BASE_IMAGE}
+
+ARG REQUIRE_CONSTRAINTS=0
+
+USER root
+COPY docker/wild_mcp/constraints /tmp/rtab-constraints
+RUN python -m venv /opt/mcp-venv \
+ && if [ -s /tmp/rtab-constraints/mcp-shell-server.txt ]; then \
+      /opt/mcp-venv/bin/pip install --no-cache-dir --disable-pip-version-check -c /tmp/rtab-constraints/mcp-shell-server.txt "mcp-shell-server==1.1.15"; \
+    elif [ "$REQUIRE_CONSTRAINTS" = "1" ]; then \
+      echo "ERROR: Missing or empty /tmp/rtab-constraints/mcp-shell-server.txt with REQUIRE_CONSTRAINTS=1" >&2; exit 1; \
+    else \
+      /opt/mcp-venv/bin/pip install --no-cache-dir --disable-pip-version-check "mcp-shell-server==1.1.15"; \
+    fi \
+ && rm -rf /tmp/rtab-constraints \
+ && env -u PYTHONPATH /opt/mcp-venv/bin/python -c "import mcp_shell_server" \
+ && chown -R root:root /opt/mcp-venv \
+ && chmod -R a+rX /opt/mcp-venv
+
+USER rtab

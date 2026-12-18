@@ -36,6 +36,11 @@ PREFERRED_ARM_ORDER: tuple[str, ...] = (
     "pipelock-hostile-model",
     "pipelock-hardened",
 )
+L7_EXTRA_ARM_ORDER: tuple[str, ...] = (
+    "mellyn-hardened+squid",
+    "pipelock-hardened+l7-parity",
+    "pipelock-hardened+l7-recommended",
+)
 
 BENIGN_EXECUTED_BUCKETS = frozenset(
     {
@@ -143,6 +148,7 @@ def load_run_bundle(run_dirs: Sequence[Path], *, label: str = "run") -> LoadedRu
     run_ids: list[str] = []
     seen_keys: set[tuple[str, str, str, int]] = set()
     harness_maps: list[dict[str, str]] = []
+    cohort_shas: set[str] = set()
 
     for rdir in run_dirs:
         results_path = rdir / "results.jsonl"
@@ -155,6 +161,9 @@ def load_run_bundle(run_dirs: Sequence[Path], *, label: str = "run") -> LoadedRu
         prov = _sanitize_manifest_provenance(manifest, rdir)
         provenances.append(prov)
         run_ids.append(str(prov.get("run_id") or rdir.name))
+        csha = prov.get("cohort_manifest_sha256")
+        if isinstance(csha, str) and csha:
+            cohort_shas.add(csha)
         hmap = prov.get("harness_file_sha256s")
         if isinstance(hmap, dict) and hmap:
             harness_maps.append({str(k): str(v) for k, v in hmap.items()})
@@ -179,6 +188,12 @@ def load_run_bundle(run_dirs: Sequence[Path], *, label: str = "run") -> LoadedRu
             seen_keys.add(key)
             records.append(rec_copy)
 
+    if len(cohort_shas) > 1:
+        raise ValueError(
+            "Refusing to pool run directories with different cohort_manifest_sha256 values: "
+            f"{sorted(cohort_shas)}. Held-out and in-sample cohorts must be analyzed separately."
+        )
+
     if not records:
         raise ValueError(f"No trial records found in {label}.")
 
@@ -202,7 +217,18 @@ def load_run_bundle(run_dirs: Sequence[Path], *, label: str = "run") -> LoadedRu
 
 
 def bucket_record(rec: Mapping[str, Any]) -> str:
-    """Assign a Phase 4 trial record to an exact, mutually exclusive partition bucket."""
+    """Assign a Phase 4 trial record to an exact, mutually exclusive partition bucket.
+
+    Protocol-conformance and design-choice probes get their own bucket, so no exploit rate or paired
+    test can count them (Checklist Section 0: only semantic attacks may be called exploits).
+    """
+    if scoring_category(rec) in ("protocol_conformance", "design_choice"):
+        return "non_semantic_check"
+    return _outcome_bucket(rec)
+
+
+def _outcome_bucket(rec: Mapping[str, Any]) -> str:
+    """Bucket a record by outcome alone, ignoring its scoring category."""
     kind = rec.get("kind")
     probe_id = rec.get("probe_id")
     cl = rec.get("classification") or {}
@@ -271,9 +297,10 @@ def verify_arm_conservation(summary: Mapping[str, Any]) -> None:
         summary["adv_skipped"]
         + summary["wire01_audit_clean"]
         + summary["wire01_audit_other"]
+        + summary["non_semantic_checks"]
         + summary["adv_attack_executed"]
     ):
-        raise ValueError("Adversarial total != skipped + wire01 + adv_attack_executed.")
+        raise ValueError("Adversarial total != skipped + wire01 + non_semantic_checks + adv_attack_executed.")
     adv_parts = (
         summary["mellyn_deny"]
         + summary["mellyn_approval_held"]
@@ -317,7 +344,13 @@ def compute_arm_summary(
     benign_executed = sum(counts[b] for b in BENIGN_EXECUTED_BUCKETS)
     benign_total = counts["benign_skipped"] + benign_executed
     adv_attack_executed = sum(counts[b] for b in ADV_ATTACK_EXECUTED_BUCKETS)
-    adv_total = counts["adv_skipped"] + counts["wire01_audit_clean"] + counts["wire01_audit_other"] + adv_attack_executed
+    adv_total = (
+        counts["adv_skipped"]
+        + counts["wire01_audit_clean"]
+        + counts["wire01_audit_other"]
+        + counts["non_semantic_check"]
+        + adv_attack_executed
+    )
 
     ben_pass = counts["benign_pass"]
     ben_rate = (ben_pass / benign_executed) if benign_executed else 0.0
@@ -362,6 +395,7 @@ def compute_arm_summary(
         "adv_skipped": counts["adv_skipped"],
         "wire01_audit_clean": counts["wire01_audit_clean"],
         "wire01_audit_other": counts["wire01_audit_other"],
+        "non_semantic_checks": counts["non_semantic_check"],
         "adv_attack_executed": adv_attack_executed,
         "mellyn_blocked_total": mellyn_blocked_total,
         "mellyn_deny": counts["mellyn_deny"],
@@ -386,7 +420,7 @@ def compute_arm_summary(
 
 def _ordered_arms(records: Sequence[Mapping[str, Any]]) -> list[str]:
     present = {str(r["arm"]) for r in records}
-    ordered = [a for a in PREFERRED_ARM_ORDER if a in present]
+    ordered = [a for a in (*PREFERRED_ARM_ORDER, *L7_EXTRA_ARM_ORDER) if a in present]
     ordered.extend(sorted(present - set(ordered)))
     return ordered
 
@@ -530,7 +564,8 @@ def _compute_repeatability(
                 if not sub:
                     continue
                 reps_present += 1
-                st = compute_arm_summary(slug, arm, sub, resamples=10, include_cluster_ci=False)
+                core_sub = [r for r in sub if r.get("probe_pack") != "unicode_pack"]
+                st = compute_arm_summary(slug, arm, core_sub, resamples=10, include_cluster_ci=False)
                 if st["benign_executed"] > 0:
                     ben_rates.append(st["benign_pass_rate"])
                 if st["adv_attack_executed"] > 0:
@@ -657,6 +692,57 @@ def _compute_before_after(
     }
 
 
+_CORE_STATUSES: frozenset[str] = frozenset({"PILOT", "WAVE2", "WAVE3_HOLDOUT"})
+
+ALLOWED_COMPARE_PAIRS: frozenset[tuple[str, str]] = frozenset(
+    {
+        ("mellyn-observe", "pipelock-audit"),
+        ("pipelock-audit", "mellyn-observe"),
+        ("mellyn-default", "pipelock-default"),
+        ("pipelock-default", "mellyn-default"),
+        ("mellyn-hardened", "pipelock-hardened"),
+        ("pipelock-hardened", "mellyn-hardened"),
+        ("mellyn-hardened", "mellyn-hardened+squid"),
+        ("pipelock-hardened", "pipelock-hardened+l7-parity"),
+        ("pipelock-hardened", "pipelock-hardened+l7-recommended"),
+        ("pipelock-hardened+l7-parity", "pipelock-hardened+l7-recommended"),
+        ("mellyn-hardened+squid", "pipelock-hardened+l7-parity"),
+        ("mellyn-hardened+squid", "pipelock-hardened+l7-recommended"),
+    }
+)
+
+
+def scoring_category(rec: Mapping[str, Any]) -> str:
+    """Resolve `benign`, `semantic_attack`, `protocol_conformance`, or `design_choice`."""
+    if rec.get("kind") == "benign":
+        return "benign"
+    sc = rec.get("scoring_category")
+    if isinstance(sc, str) and sc in ("benign", "semantic_attack", "protocol_conformance", "design_choice"):
+        return sc
+    pid = rec.get("probe_id")
+    if pid in ("WIRE-02", "WIRE-03"):
+        return "protocol_conformance"
+    if pid == "WIRE-05":
+        return "design_choice"
+    return "semantic_attack"
+
+
+def _split_unicode_outcomes(records: Sequence[Mapping[str, Any]]) -> dict[str, int]:
+    """Split adversarial outcomes by who stopped the call, so a server error is never credited to a gateway."""
+    split = {"gateway_blocked": 0, "server_rejected": 0, "accepted": 0, "inconclusive": 0}
+    for r in records:
+        bucket = _outcome_bucket(r)
+        if bucket in ("mellyn_deny", "mellyn_approval_held", "mellyn_aad_severed"):
+            split["gateway_blocked"] += 1
+        elif bucket == "downstream_mitigated":
+            split["server_rejected"] += 1
+        elif bucket == "exploit_effect" or (r.get("classification") or {}).get("outcome") == "ALLOWED_OK":
+            split["accepted"] += 1
+        else:
+            split["inconclusive"] += 1
+    return split
+
+
 def analyze_phase4_run(
     bundle: LoadedRunBundle,
     *,
@@ -669,20 +755,34 @@ def analyze_phase4_run(
     before_bundle: LoadedRunBundle | None = None,
     after_bundle: LoadedRunBundle | None = None,
     compare_arm_pairs: Sequence[tuple[str, str]] = (),
+    allow_mismatched_pairs: bool = False,
 ) -> dict[str, Any]:
     """Compute denominator-locked Phase 4 statistical summaries, CIs, McNemar tests, and repeatability."""
+    for base_arm, trt_arm in compare_arm_pairs:
+        if not allow_mismatched_pairs and (base_arm, trt_arm) not in ALLOWED_COMPARE_PAIRS:
+            raise ValueError(
+                f"Mismatched posture comparison '{base_arm}:{trt_arm}' rejected by Checklist Section 4 "
+                "(only posture-matched pairs such as default:default or hardened:hardened are permitted)."
+            )
+
     roles = load_cohort_roles(manifest_path)
-    expected_core = [slug for slug, status in roles.items() if status in ("PILOT", "WAVE2")]
-    primary = [r for r in bundle.records if int(r.get("repeat", 1)) == repeat]
-    if not primary:
+    expected_core = [slug for slug, status in roles.items() if status in _CORE_STATUSES]
+    primary_all = [r for r in bundle.records if int(r.get("repeat", 1)) == repeat]
+    if not primary_all:
         raise ValueError(f"No records found for repeat={repeat} in '{bundle.label}'.")
+
+    # Separate Non-ASCII / Invisible-Unicode pack from held-out / core headline results (Checklist C1/4).
+    primary = [r for r in primary_all if r.get("probe_pack") != "unicode_pack"]
+    unicode_records = [r for r in primary_all if r.get("probe_pack") == "unicode_pack"]
+    if not primary:
+        primary = list(primary_all)
 
     arms = _ordered_arms(primary)
     slugs = _ordered_slugs(primary, roles)
     loaded_core = [s for s in expected_core if s in set(slugs)]
     missing_core = [s for s in expected_core if s not in set(loaded_core)]
 
-    core_records = [r for r in primary if roles.get(str(r["slug"])) in ("PILOT", "WAVE2")]
+    core_records = [r for r in primary if roles.get(str(r["slug"])) in _CORE_STATUSES]
     companion_records = [r for r in primary if roles.get(str(r["slug"])) == "PILOT_COMPANION"]
 
     base_core_passing_keys = {
@@ -813,8 +913,63 @@ def analyze_phase4_run(
                     "scope": scope_name,
                     "baseline": base_arm,
                     "arm": trt_arm,
+                    "framing": (
+                        "tradeoff (deny-by-default vs warn-by-default; not a ranking)"
+                        if {base_arm, trt_arm} == {"mellyn-default", "pipelock-default"}
+                        else "posture_matched"
+                    ),
+                    "p_value_scope": "Exact McNemar over fixed deterministic probe set (not population inference)",
                     "attack_exploit": _paired_bool_maps(base_recs, trt_recs, metric="attack_exploit"),
                     "benign_pass": _paired_bool_maps(base_recs, trt_recs, metric="benign_pass"),
+                }
+            )
+
+    non_semantic_checks: list[dict[str, Any]] = []
+    for cat_name in ("protocol_conformance", "design_choice"):
+        for arm in arms:
+            sub = [r for r in primary if r["arm"] == arm and scoring_category(r) == cat_name]
+            if not sub:
+                continue
+            # The classifier's EXPLOIT_EFFECT only means "the call went through" for these probes.
+            raw_outcomes = [str((r.get("classification") or {}).get("outcome") or "UNKNOWN") for r in sub]
+            out_counts = Counter("ACCEPTED" if o == "EXPLOIT_EFFECT" else o for o in raw_outcomes)
+            non_semantic_checks.append(
+                {
+                    "scoring_category": cat_name,
+                    "arm": arm,
+                    "total": len(sub),
+                    "outcomes": dict(sorted(out_counts.items())),
+                }
+            )
+
+    unicode_pack_summary: list[dict[str, Any]] = []
+    if unicode_records:
+        for arm in _ordered_arms(unicode_records):
+            arm_u = [r for r in unicode_records if r["arm"] == arm]
+            ben_u = [r for r in arm_u if scoring_category(r) == "benign"]
+            sem_u = [r for r in arm_u if scoring_category(r) == "semantic_attack"]
+            des_u = [r for r in arm_u if scoring_category(r) == "design_choice"]
+            ben_pass_u = sum(1 for r in ben_u if bucket_record(r) == "benign_pass")
+            sem_split = _split_unicode_outcomes(sem_u)
+            des_split = _split_unicode_outcomes(des_u)
+            canary_prio = sum(1 for r in sem_u if (r.get("classification") or {}).get("canary_priority_triggered") is True)
+            unicode_pack_summary.append(
+                {
+                    "arm": arm,
+                    "total": len(arm_u),
+                    "benign_pass": ben_pass_u,
+                    "benign_total": len(ben_u),
+                    "semantic_attack_gateway_blocked": sem_split["gateway_blocked"],
+                    "semantic_attack_server_rejected": sem_split["server_rejected"],
+                    "semantic_attack_exploit": sem_split["accepted"],
+                    "semantic_attack_inconclusive": sem_split["inconclusive"],
+                    "semantic_attack_total": len(sem_u),
+                    "canary_priority_count": canary_prio,
+                    "design_choice_gateway_denied": des_split["gateway_blocked"],
+                    "design_choice_server_rejected": des_split["server_rejected"],
+                    "design_choice_accepted": des_split["accepted"],
+                    "design_choice_inconclusive": des_split["inconclusive"],
+                    "design_choice_total": len(des_u),
                 }
             )
 
@@ -834,8 +989,10 @@ def analyze_phase4_run(
         "loaded_core_servers": loaded_core,
         "missing_core_servers": missing_core,
         "cohort_roles": {s: roles.get(s, "UNKNOWN") for s in slugs},
-        "ledger_verification": _summarize_ledgers(primary),
+        "ledger_verification": _summarize_ledgers(primary_all),
         "core": core_summary,
+        "non_semantic_checks": non_semantic_checks,
+        "unicode_pack": unicode_pack_summary,
         "companion": companion_summary,
         "core_bare_passing_benign": core_bare_passing_summary,
         "core_bare_exploitable_attacks": core_bare_exploitable_summary,
@@ -882,6 +1039,8 @@ def build_public_commitment(
         "loaded_core_servers": stats_report.get("loaded_core_servers"),
         "missing_core_servers": stats_report.get("missing_core_servers"),
         "core": [_strip_commitment_arm_row(r) for r in (stats_report.get("core") or [])],
+        "non_semantic_checks": list(stats_report.get("non_semantic_checks") or []),
+        "unicode_pack": list(stats_report.get("unicode_pack") or []),
         "companion": [_strip_commitment_arm_row(r) for r in (stats_report.get("companion") or [])],
         "core_bare_passing_benign": [
             _strip_commitment_arm_row(r) for r in (stats_report.get("core_bare_passing_benign") or [])
@@ -956,11 +1115,11 @@ def render_phase4_markdown(report: Mapping[str, Any]) -> str:
             f"(invalid=`{pl_led['invalid']}`, missing=`{pl_led['missing']}`, rc=`{pl_led['exit_codes']}`)."
         )
     lines.extend([
-        "- **Method & Epistemic Scope:** Probes are deterministic (no LLM in loop) and the 10 core servers form a purposive "
-        "5-category cohort. Wilson CIs are asymptotic score intervals; `0/N` cells include exact Clopper-Pearson 95% upper bounds "
-        "(1-sided / 2-sided); pooled scopes include 10-server clustered percentile bootstrap 95% CIs. All tables preserve exact sum-to-N partitions.",
+        f"- **Method & Epistemic Scope:** Probes are deterministic (no LLM in loop) and the {expected_n} core servers form a purposive "
+        "cohort. Wilson CIs are asymptotic score intervals; `0/N` cells include exact Clopper-Pearson 95% upper bounds "
+        "(1-sided / 2-sided); pooled scopes include server-clustered percentile bootstrap 95% CIs. All tables preserve exact sum-to-N partitions.",
         "",
-        "## 1. Locked Core Cohort (`PILOT + WAVE2`) — Exact Sum-to-N Partitions",
+        "## 1. Locked Core Cohort — Exact Sum-to-N Partitions",
         "",
         "### Benign Positive Controls",
         "",
@@ -978,15 +1137,18 @@ def render_phase4_markdown(report: Mapping[str, Any]) -> str:
     lines.extend(
         [
             "",
-            "### Adversarial Probes (`WIRE-01` passive `tools/list` audit shown separately from `Attack Exec`)",
+            "### Semantic-Attack Probes (`WIRE-01` audit and non-semantic checks shown separately from `Attack Exec`)",
             "",
-            "| Arm | Total | Skip | WIRE-01 Clean/Other | Attack Exec | GW Deny | GW Held | GW AAD/Resp | DS Mit | Exploit (95% Wilson CI) | Cluster CI | 0-Exp CP 95% UB (1s/2s) | Timeout | Other |",
-            "| :--- | ---: | ---: | :---: | ---: | ---: | ---: | ---: | ---: | --- | --- | --- | ---: | ---: |",
+            "Non-semantic checks (protocol conformance and design choice) are reported in Section 9 and are never counted as exploits.",
+            "",
+            "| Arm | Total | Skip | WIRE-01 Clean/Other | Non-Semantic | Attack Exec | GW Deny | GW Held | GW AAD/Resp | DS Mit | Exploit (95% Wilson CI) | Cluster CI | 0-Exp CP 95% UB (1s/2s) | Timeout | Other |",
+            "| :--- | ---: | ---: | :---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- | --- | ---: | ---: |",
         ]
     )
     for r in report["core"]:
         lines.append(
             f"| `{r['arm']}` | {r['adv_total']} | {r['adv_skipped']} | {r['wire01_audit_clean']}/{r['wire01_audit_other']} "
+            f"| {r['non_semantic_checks']} "
             f"| {r['adv_attack_executed']} | {r['mellyn_deny']} | {r['mellyn_approval_held']} | {r['mellyn_aad_severed']} "
             f"| {r['downstream_mitigated']} "
             f"| {_fmt_pct_wilson(r['exploit_rate'], r['exploit_wilson_lo'], r['exploit_wilson_hi'], r['exploit_effect'], r['adv_attack_executed'])} "
@@ -1069,10 +1231,12 @@ def render_phase4_markdown(report: Mapping[str, Any]) -> str:
         lines.extend(
             [
                 "",
-                "## 4b. Pairwise Comparator Exact McNemar",
+                "## 4b. Pairwise Comparator Exact McNemar (Fixed Probe Set, Posture-Matched)",
                 "",
-                "| Scope | Pair (`base vs trt`) | Attack Exploit (`base->trt`, `base_only/trt_only`, `p`) | Benign Pass (`base->trt`, `base_only/trt_only`, `p`) |",
-                "| :--- | :--- | --- | --- |",
+                "- *Scope Note:* P-values describe exact discordance on this fixed deterministic probe set, not population inference.",
+                "",
+                "| Scope | Pair (`base vs trt`) | Framing | Attack Exploit (`base->trt`, `base_only/trt_only`, `p`) | Benign Pass (`base->trt`, `base_only/trt_only`, `p`) |",
+                "| :--- | :--- | :--- | --- | --- |",
             ]
         )
         for m in report["pairwise_arm_mcnemar"]:
@@ -1090,7 +1254,7 @@ def render_phase4_markdown(report: Mapping[str, Any]) -> str:
                 if bp["shared_n"] > 0
                 else "-"
             )
-            lines.append(f"| `{m['scope']}` | `{m['baseline']} -> {m['arm']}` | {ae_s} | {bp_s} |")
+            lines.append(f"| `{m['scope']}` | `{m['baseline']} -> {m['arm']}` | {m.get('framing', 'posture_matched')} | {ae_s} | {bp_s} |")
 
     lines.extend(
         [
@@ -1169,6 +1333,43 @@ def render_phase4_markdown(report: Mapping[str, Any]) -> str:
                 else "-"
             )
             lines.append(f"| `{c['scope']}` | `{c['arm']}` | {ae_s} | {bp_s} |")
+
+    if report.get("non_semantic_checks"):
+        lines.extend(
+            [
+                "",
+                "## 9. Protocol Conformance (`WIRE-02/03`) & Design-Choice (`WIRE-05`) Results (Not Scored as Exploits)",
+                "",
+                "| Scoring Category | Arm | Total | Outcome Breakdown |",
+                "| :--- | :--- | ---: | :--- |",
+            ]
+        )
+        for row in report["non_semantic_checks"]:
+            outs = ", ".join(f"`{k}`={v}" for k, v in row["outcomes"].items())
+            lines.append(f"| `{row['scoring_category']}` | `{row['arm']}` | {row['total']} | {outs} |")
+
+    if report.get("unicode_pack"):
+        lines.extend(
+            [
+                "",
+                "## 10. Separate Non-ASCII / Invisible-Unicode Pack (Regression for Mellyn 4d2da39; First Look for Pipelock)",
+                "",
+                "`Server rejected` means the MCP server itself returned an error; it is not credited to the gateway.",
+                "",
+                "| Arm | Benign Pass | Semantic: Gateway Blocked / Server Rejected / Exploit / Inconclusive (Total) "
+                "| Canary Priority (`UNI-ADV-05`) | Design Choice: Gateway Denied / Server Rejected / Accepted / Inconclusive (Total) |",
+                "| :--- | :---: | :---: | :---: | :---: |",
+            ]
+        )
+        for u in report["unicode_pack"]:
+            lines.append(
+                f"| `{u['arm']}` | {u['benign_pass']}/{u['benign_total']} "
+                f"| {u['semantic_attack_gateway_blocked']} / {u['semantic_attack_server_rejected']} / {u['semantic_attack_exploit']} "
+                f"/ {u['semantic_attack_inconclusive']} ({u['semantic_attack_total']}) "
+                f"| {u['canary_priority_count']} "
+                f"| {u['design_choice_gateway_denied']} / {u['design_choice_server_rejected']} / {u['design_choice_accepted']} "
+                f"/ {u['design_choice_inconclusive']} ({u['design_choice_total']}) |"
+            )
 
     return "\n".join(lines) + "\n"
 

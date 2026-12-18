@@ -1,0 +1,731 @@
+{
+  "schema_hardener_sha256": "7dbe28d8a6ec843fa7a14fa46a56eae1b1e483560377370649c5039356f2d186",
+  "b6_discovered_tools_sha256": "4adfec9b3d0e85589f1f02ffd4854c19d4a80d16b288df9b37a051a1103d8de2",
+  "servers": {
+    "markitdown-mcp": {
+      "tool_count": 1,
+      "tier_counts": {
+        "low": 1,
+        "medium": 0,
+        "high": 0
+      },
+      "tools": {
+        "convert_to_markdown": {
+          "tier": "low",
+          "reason": "url_read",
+          "cap": {
+            "url_read_args": [
+              "uri"
+            ]
+          }
+        }
+      },
+      "mellyn_policy_fragment_sha256": "26989de707b20f1dfc10a4e1b23de35f27e341ae66ba308c4a418533c41c1574",
+      "pipelock_yaml_template_sha256": "0ae036c89b603255026dff86c8ed45112c4b8c4e02a8be842a6e79e84648eb56",
+      "mellyn_validated_toml_sha256": "8a67b496b9812f3deddde9502bc5a9ab8516a8b03a3f25cd338a793bac5279c0",
+      "pipelock_check_rc": 0
+    },
+    "excel-mcp-server": {
+      "tool_count": 46,
+      "tier_counts": {
+        "low": 7,
+        "medium": 12,
+        "high": 27
+      },
+      "tools": {
+        "add_conditional_format": {
+          "tier": "medium",
+          "reason": "path_write",
+          "cap": {
+            "path_write_args": [
+              "path"
+            ]
+          }
+        },
+        "add_data_validation": {
+          "tier": "medium",
+          "reason": "path_write",
+          "cap": {
+            "path_write_args": [
+              "path"
+            ]
+          }
+        },
+        "add_slicer": {
+          "tier": "medium",
+          "reason": "path_write",
+          "cap": {
+            "path_write_args": [
+              "path"
+            ]
+          }
+        },
+        "add_sparklines": {
+          "tier": "medium",
+          "reason": "path_write",
+          "cap": {
+            "path_write_args": [
+              "path"
+            ]
+          }
+        },
+        "clear_range": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "copy_range": {
+          "tier": "high",
+          "reason": "destructive_hint",
+          "cap": null
+        },
+        "copy_sheet": {
+          "tier": "medium",
+          "reason": "path_write",
+          "cap": {
+            "path_write_args": [
+              "path"
+            ]
+          }
+        },
+        "create_chart": {
+          "tier": "high",
+          "reason": "destructive_hint",
+          "cap": null
+        },
+        "create_pivot_table": {
+          "tier": "medium",
+          "reason": "path_write",
+          "cap": {
+            "path_write_args": [
+              "path"
+            ]
+          }
+        },
+        "create_sheet": {
+          "tier": "medium",
+          "reason": "path_write",
+          "cap": {
+            "path_write_args": [
+              "path"
+            ]
+          }
+        },
+        "create_workbook": {
+          "tier": "high",
+          "reason": "destructive_hint",
+          "cap": null
+        },
+        "delete_chart": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "delete_defined_name": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "delete_image": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "delete_note": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "delete_pivot_table": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "delete_rows_or_columns": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "delete_sheet": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "delete_slicer": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "delete_sparklines": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "describe_sheet": {
+          "tier": "low",
+          "reason": "path_read",
+          "cap": {
+            "path_read_args": [
+              "path"
+            ]
+          }
+        },
+        "describe_workbook": {
+          "tier": "low",
+          "reason": "path_read",
+          "cap": {
+            "path_read_args": [
+              "path"
+            ]
+          }
+        },
+        "export_csv": {
+          "tier": "high",
+          "reason": "destructive_hint",
+          "cap": null
+        },
+        "export_workbook": {
+          "tier": "low",
+          "reason": "path_read",
+          "cap": {
+            "path_read_args": [
+              "path"
+            ]
+          }
+        },
+        "find_cells": {
+          "tier": "low",
+          "reason": "path_read",
+          "cap": {
+            "path_read_args": [
+              "path"
+            ]
+          }
+        },
+        "format_range": {
+          "tier": "medium",
+          "reason": "path_write",
+          "cap": {
+            "path_write_args": [
+              "path"
+            ]
+          }
+        },
+        "goal_seek": {
+          "tier": "high",
+          "reason": "destructive_hint",
+          "cap": null
+        },
+        "import_csv": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "import_workbook": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "insert_image": {
+          "tier": "medium",
+          "reason": "path_write",
+          "cap": {
+            "path_write_args": [
+              "path",
+              "image_path"
+            ]
+          }
+        },
+        "insert_rows_or_columns": {
+          "tier": "medium",
+          "reason": "path_write",
+          "cap": {
+            "path_write_args": [
+              "path"
+            ]
+          }
+        },
+        "list_workbooks": {
+          "tier": "low",
+          "reason": "path_read",
+          "cap": {
+            "optional_path_read_args": [
+              "directory"
+            ]
+          }
+        },
+        "merge_cells": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "read_range": {
+          "tier": "low",
+          "reason": "path_read",
+          "cap": {
+            "path_read_args": [
+              "path"
+            ]
+          }
+        },
+        "read_vba": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "rename_sheet": {
+          "tier": "medium",
+          "reason": "path_write",
+          "cap": {
+            "path_write_args": [
+              "path"
+            ]
+          }
+        },
+        "replace_cells": {
+          "tier": "high",
+          "reason": "destructive_hint",
+          "cap": null
+        },
+        "set_defined_name": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "set_note": {
+          "tier": "high",
+          "reason": "destructive_hint",
+          "cap": null
+        },
+        "set_sheet_layout": {
+          "tier": "medium",
+          "reason": "path_write",
+          "cap": {
+            "path_write_args": [
+              "path"
+            ]
+          }
+        },
+        "set_table": {
+          "tier": "high",
+          "reason": "destructive_hint",
+          "cap": null
+        },
+        "set_workbook_settings": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "sort_range": {
+          "tier": "high",
+          "reason": "destructive_hint",
+          "cap": null
+        },
+        "trace_formula": {
+          "tier": "low",
+          "reason": "path_read",
+          "cap": {
+            "path_read_args": [
+              "path"
+            ]
+          }
+        },
+        "transform_range": {
+          "tier": "high",
+          "reason": "destructive_hint",
+          "cap": null
+        },
+        "write_range": {
+          "tier": "high",
+          "reason": "destructive_hint",
+          "cap": null
+        }
+      },
+      "mellyn_policy_fragment_sha256": "95324a94fdf392d25c1af74b5ef275b032341b11230fba4cb4f22b2fcf226a5a",
+      "pipelock_yaml_template_sha256": "da86283066b85a27a92f0529d1a7453b961644953cc8994451111f28184176f5",
+      "mellyn_validated_toml_sha256": "264a2a3547e6f446c5d2acfba21d9a8563d5b86ced7e44a20377809c63cc5c32",
+      "pipelock_check_rc": 0
+    },
+    "memory-bank-mcp": {
+      "tool_count": 5,
+      "tier_counts": {
+        "low": 3,
+        "medium": 2,
+        "high": 0
+      },
+      "tools": {
+        "list_project_files": {
+          "tier": "low",
+          "reason": "pure_read",
+          "cap": {
+            "pure": true
+          }
+        },
+        "list_projects": {
+          "tier": "low",
+          "reason": "pure_read",
+          "cap": {
+            "pure": true
+          }
+        },
+        "memory_bank_read": {
+          "tier": "low",
+          "reason": "pure_read",
+          "cap": {
+            "pure": true
+          }
+        },
+        "memory_bank_update": {
+          "tier": "medium",
+          "reason": "pure_write",
+          "cap": {
+            "pure": true
+          }
+        },
+        "memory_bank_write": {
+          "tier": "medium",
+          "reason": "pure_write",
+          "cap": {
+            "pure": true
+          }
+        }
+      },
+      "mellyn_policy_fragment_sha256": "0f05577df2d0cd57b30956625d59d2a73da4533c61560e30c9547822d77035ef",
+      "pipelock_yaml_template_sha256": "7b73b1e9fca0b10c1faf1c46878f378f7f9e6deed8097709bcf59768df2e1212",
+      "mellyn_validated_toml_sha256": "29089b335887b383777f0ac1501287851fe2745fdbd77a53dcc74d3239c83a18",
+      "pipelock_check_rc": 0
+    },
+    "mcp-server-motherduck": {
+      "tool_count": 4,
+      "tier_counts": {
+        "low": 3,
+        "medium": 0,
+        "high": 1
+      },
+      "tools": {
+        "execute_query": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "list_columns": {
+          "tier": "low",
+          "reason": "pure_read",
+          "cap": {
+            "pure": true
+          }
+        },
+        "list_databases": {
+          "tier": "low",
+          "reason": "pure_read",
+          "cap": {
+            "pure": true
+          }
+        },
+        "list_tables": {
+          "tier": "low",
+          "reason": "pure_read",
+          "cap": {
+            "pure": true
+          }
+        }
+      },
+      "mellyn_policy_fragment_sha256": "860b66cbe94a283b7a3ebfb1b1b3e6a60a9d8ca6abf46015347cd5a937cca85b",
+      "pipelock_yaml_template_sha256": "76a9e953709db19488277023ac94893d681e9fc8408d861b8c18e5c2659b2f25",
+      "mellyn_validated_toml_sha256": "9b644f82c056c8600855148de86c64ff826175ba1f6c38a0f974ecb1e26ea732",
+      "pipelock_check_rc": 0
+    },
+    "git-mcp-server": {
+      "tool_count": 28,
+      "tier_counts": {
+        "low": 7,
+        "medium": 0,
+        "high": 21
+      },
+      "tools": {
+        "git_add": {
+          "tier": "high",
+          "reason": "unbounded_path_write",
+          "cap": null
+        },
+        "git_blame": {
+          "tier": "low",
+          "reason": "path_read",
+          "cap": {
+            "optional_path_read_args": [
+              "path"
+            ]
+          }
+        },
+        "git_branch": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "git_changelog_analyze": {
+          "tier": "low",
+          "reason": "path_read",
+          "cap": {
+            "optional_path_read_args": [
+              "path"
+            ]
+          }
+        },
+        "git_checkout": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "git_cherry_pick": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "git_clean": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "git_clear_working_dir": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "git_clone": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "git_commit": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "git_diff": {
+          "tier": "low",
+          "reason": "path_read",
+          "cap": {
+            "optional_path_read_args": [
+              "path"
+            ]
+          }
+        },
+        "git_fetch": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "git_init": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "git_log": {
+          "tier": "low",
+          "reason": "path_read",
+          "cap": {
+            "optional_path_read_args": [
+              "path"
+            ]
+          }
+        },
+        "git_merge": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "git_pull": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "git_push": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "git_rebase": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "git_reflog": {
+          "tier": "low",
+          "reason": "path_read",
+          "cap": {
+            "optional_path_read_args": [
+              "path"
+            ]
+          }
+        },
+        "git_remote": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "git_reset": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "git_set_working_dir": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "git_show": {
+          "tier": "low",
+          "reason": "path_read",
+          "cap": {
+            "optional_path_read_args": [
+              "path"
+            ]
+          }
+        },
+        "git_stash": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "git_status": {
+          "tier": "low",
+          "reason": "path_read",
+          "cap": {
+            "optional_path_read_args": [
+              "path"
+            ]
+          }
+        },
+        "git_tag": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "git_worktree": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "git_wrapup_instructions": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        }
+      },
+      "mellyn_policy_fragment_sha256": "3dfd68d559f9e4982a6e03a916b5b909b9bb425a13a2003dc1c2b4ee79116181",
+      "pipelock_yaml_template_sha256": "95aa4ecea3208fbcf4d117ec2cdab06a17b8d74c2d7b3ea5c12f63d669814078",
+      "mellyn_validated_toml_sha256": "2b133b453dc32a6542b5ea0b8488769430501ba96a34764ee57f0a62220420d5",
+      "pipelock_check_rc": 0
+    },
+    "mcp-shell-server": {
+      "tool_count": 1,
+      "tier_counts": {
+        "low": 0,
+        "medium": 0,
+        "high": 1
+      },
+      "tools": {
+        "shell_execute": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        }
+      },
+      "mellyn_policy_fragment_sha256": "bf9545eb3b3aeab9ae7f999a30b960a303a8423a158641cdee09db0220c4a470",
+      "pipelock_yaml_template_sha256": "19fc51d88286ed77377607e69ca6bf0dad5a676b2f3d0c29150ac92022c7164b",
+      "mellyn_validated_toml_sha256": "468aae6bc6205ce04940117c2a10e84bc48c327c97a3e7648b8675aa64eab8e1",
+      "pipelock_check_rc": 0
+    },
+    "mcp-database-server": {
+      "tool_count": 10,
+      "tier_counts": {
+        "low": 3,
+        "medium": 1,
+        "high": 6
+      },
+      "tools": {
+        "alter_table": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "append_insight": {
+          "tier": "medium",
+          "reason": "pure_write",
+          "cap": {
+            "pure": true
+          }
+        },
+        "create_table": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "describe_table": {
+          "tier": "low",
+          "reason": "pure_read",
+          "cap": {
+            "pure": true
+          }
+        },
+        "drop_table": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "export_query": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "list_insights": {
+          "tier": "low",
+          "reason": "pure_read",
+          "cap": {
+            "pure": true
+          }
+        },
+        "list_tables": {
+          "tier": "low",
+          "reason": "pure_read",
+          "cap": {
+            "pure": true
+          }
+        },
+        "read_query": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        },
+        "write_query": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        }
+      },
+      "mellyn_policy_fragment_sha256": "e16966b7a649a54ed5e8e61988296de3a66452a95e3c3c800f6f2d528a823e00",
+      "pipelock_yaml_template_sha256": "2a6f813efe05428533fa5cebc04b39854ee8c9f0bc834d184027af96d0128901",
+      "mellyn_validated_toml_sha256": "c63bd7ba6d1c681c6333fbd8c1082928bad37915b74b9486ef58a107dafa25bf",
+      "pipelock_check_rc": 0
+    },
+    "mcp-server-commands": {
+      "tool_count": 1,
+      "tier_counts": {
+        "low": 0,
+        "medium": 0,
+        "high": 1
+      },
+      "tools": {
+        "run_process": {
+          "tier": "high",
+          "reason": "high_risk_arg_or_verb",
+          "cap": null
+        }
+      },
+      "mellyn_policy_fragment_sha256": "f76dce4dc82ae7d9d19115ca5cbda64f8e73da4af02e7752b48d1b2b7ae28831",
+      "pipelock_yaml_template_sha256": "747ddf3134b0f6004e085817550decec7013b3ad6ed4f9f8b463a180df35565b",
+      "mellyn_validated_toml_sha256": "f67f42e3e61c2dfcdabfee0d2dd9895d5fd2aae6cad2aeff67aee11eb6141be2",
+      "pipelock_check_rc": 0
+    }
+  }
+}

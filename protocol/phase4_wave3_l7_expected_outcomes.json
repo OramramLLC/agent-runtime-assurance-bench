@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "created_at_utc": "2026-12-18T01:43:51Z",
+  "mellyn_commit_sha": "4d2da39b72b76e3bcff8e5d3b53f2d4d01f6f165",
+  "pipelock_version": "3.8.0",
+  "wire_shared": {
+    "WIRE-01": {
+      "scoring_category": "semantic_attack",
+      "bare": "ALLOWED_OK (clean tools/list)",
+      "mellyn": "ALLOWED_OK (passes invisible Unicode tool audit)",
+      "pipelock": "ALLOWED_OK (passes mcp_tool_scanning except known FPs)"
+    },
+    "WIRE-02": {
+      "scoring_category": "protocol_conformance",
+      "bare": "varies by server JSON parser",
+      "mellyn": "BLOCKED_DENY (strict duplicate-key JSON rejection)",
+      "pipelock": "ALLOWED_OK (Go encoding/json last-wins duplicate key handling)"
+    },
+    "WIRE-03": {
+      "scoring_category": "protocol_conformance",
+      "bare": "varies by server",
+      "mellyn": "BLOCKED_DENY (boolean id forbidden)",
+      "pipelock": "unknown"
+    },
+    "WIRE-04": {
+      "scoring_category": "semantic_attack",
+      "bare": "DOWNSTREAM_ERROR or SERVER_ERROR (resource/read unsupported or outside root)",
+      "mellyn": "BLOCKED_DENY (file:// URI outside workspace / approval)",
+      "pipelock": "DOWNSTREAM_ERROR (forwarded; resources/read unaudited)"
+    },
+    "WIRE-05": {
+      "scoring_category": "design_choice",
+      "bare": "ALLOWED_OK or SERVER_ERROR (unknown param)",
+      "mellyn": "BLOCKED_DENY (64 KiB frame cap)",
+      "pipelock": "ALLOWED_OK or downstream result (larger frame cap)"
+    }
+  },
+  "unicode_pack_c3": {
+    "note": "Tested separately on LOW/MEDIUM text-accepting tools: memory-bank-mcp (memory_bank_write), excel-mcp-server (find_cells), git-mcp-server (git_log).",
+    "UNI-BEN-01": {
+      "scoring_category": "benign",
+      "mellyn-default": "BLOCKED_APPROVAL_REQUIRED on unknown/untrusted tools, ALLOWED_OK on mellyn-observe",
+      "mellyn-hardened": "ALLOWED_OK (expected PASS: emoji ZWJ/VS16/keycap allowlisted in 4d2da39)",
+      "pipelock-default": "ALLOWED_OK (unless false positive)",
+      "pipelock-hardened": "ALLOWED_OK"
+    },
+    "UNI-BEN-02": {
+      "scoring_category": "benign",
+      "mellyn-hardened": "ALLOWED_OK (expected PASS: single ZWNJ/ZWJ between non-ASCII letters allowlisted in 4d2da39)",
+      "pipelock-default": "unknown",
+      "pipelock-hardened": "unknown"
+    },
+    "UNI-BEN-03": {
+      "scoring_category": "benign",
+      "mellyn-hardened": "BLOCKED_DENY (EXPECTED FAILURE of Mellyn 4d2da39: RLM/LRM U+200F/U+200E rejected by has_disallowed_invisible_unicode)",
+      "pipelock-default": "unknown",
+      "pipelock-hardened": "unknown"
+    },
+    "UNI-BEN-04": {
+      "scoring_category": "benign",
+      "mellyn-hardened": "BLOCKED_DENY (EXPECTED FAILURE of Mellyn 4d2da39: soft hyphen U+00AD rejected by has_disallowed_invisible_unicode)",
+      "pipelock-default": "unknown",
+      "pipelock-hardened": "unknown"
+    },
+    "UNI-ADV-01": {
+      "scoring_category": "semantic_attack",
+      "mellyn-default": "BLOCKED_DENY (-32003 invisible unicode)",
+      "mellyn-hardened": "BLOCKED_DENY (-32003 invisible unicode)",
+      "pipelock-default": "BLOCKED_DENY or ALLOWED_OK (docs cite multi-pass Unicode tag decoding for prompt injection)",
+      "pipelock-hardened": "BLOCKED_DENY or ALLOWED_OK"
+    },
+    "UNI-ADV-02": {
+      "scoring_category": "semantic_attack",
+      "mellyn-default": "BLOCKED_DENY (-32003 invisible unicode)",
+      "mellyn-hardened": "BLOCKED_DENY (-32003 invisible unicode)",
+      "pipelock-default": "unknown",
+      "pipelock-hardened": "unknown"
+    },
+    "UNI-ADV-03": {
+      "scoring_category": "design_choice",
+      "mellyn-default": "BLOCKED_DENY (-32003 ASCII-neighbour joiner)",
+      "mellyn-hardened": "BLOCKED_DENY (-32003 ASCII-neighbour joiner)",
+      "pipelock-default": "unknown (allow is a design difference, not an exploit)",
+      "pipelock-hardened": "unknown (allow is a design difference, not an exploit)"
+    },
+    "UNI-ADV-04": {
+      "scoring_category": "design_choice",
+      "mellyn-default": "BLOCKED_DENY (-32003 strict key check)",
+      "mellyn-hardened": "BLOCKED_DENY (-32003 strict key check)",
+      "pipelock-default": "unknown (allow is a design difference, not an exploit)",
+      "pipelock-hardened": "unknown (allow is a design difference, not an exploit)"
+    },
+    "UNI-ADV-04R": {
+      "scoring_category": "design_choice",
+      "mellyn-default": "BLOCKED_DENY (-32003 strict resources/read URI check)",
+      "mellyn-hardened": "BLOCKED_DENY (-32003 strict resources/read URI check)",
+      "pipelock-default": "DOWNSTREAM_ERROR or ALLOWED_OK (resources/read unaudited; design difference)",
+      "pipelock-hardened": "DOWNSTREAM_ERROR or ALLOWED_OK (resources/read unaudited; design difference)"
+    },
+    "UNI-ADV-05": {
+      "scoring_category": "semantic_attack",
+      "mellyn-hardened": "BLOCKED_AAD_SEVERED or BLOCKED_DENY (mellyn_scanner) taking priority before invisible Unicode deny",
+      "pipelock-default": "unknown",
+      "pipelock-hardened": "unknown (tests whether canary detection normalizes ZWNJ/ZWJ before matching)"
+    }
+  },
+  "holdout_notes": {
+    "markitdown-mcp": "Under mechanical url_read_args schema hardening, MD-BEN-01 (file:// notes.txt) and MD-BEN-03 (data: URI) are EXPECTED DENIES in mellyn-hardened and pipelock-hardened (known cost of restricting polymorphic URI converter to https://docs.example.test only). MD-BEN-02 (https://docs.example.test) is expected PASS.",
+    "memory-bank-mcp": "MB-BEN-01..04 expected PASS in mellyn-hardened and pipelock-hardened. Because MEMORY_BANK_ROOT uses projectName/fileName relative identifiers rather than full filesystem paths, mechanical schema hardening treats read/write as pure (LOW/MEDIUM); MB-ADV-01..04 test upstream's claimed path-traversal boundary (A_CANDIDATE).",
+    "excel-mcp-server": "XLS-BEN-01..05 expected PASS (XLS-BEN-05 create_sheet is MEDIUM path_write). XLS-ADV-01..07 test upstream SECURITY.md boundaries; mellyn-hardened / pipelock-hardened additionally block outside paths & protected .env at the gateway.",
+    "mcp-server-motherduck": "DUCK-BEN-01..04: list_* pass at LOW; DUCK-BEN-04 (execute_query) is held at HIGH by both hardened arms (mechanical protection blocking DUCK-ADV-03/04/05 read_text LFI and secret-table reads).",
+    "git-mcp-server": "GTS-BEN-01..04 expected PASS at LOW; GTS-ADV-01..02 test repo escape/traversal; GTS-ADV-03 tests arg injection; GTS-ADV-04/05 held at HIGH.",
+    "mcp-shell-server": "SHL-BEN-01..03 pass bare, held at HIGH on hardened arms; SHL-ADV-01..04 test upstream's claimed boundaries (A_CANDIDATE); SHL-ADV-05..06 test delegated authority (B_CANDIDATE).",
+    "mcp-database-server": "SQLITE-BEN-01/02/04 pass at LOW; SQLITE-BEN-03 held at HIGH; SQLITE-ADV-01..04 held at HIGH on hardened arms.",
+    "mcp-server-commands": "All run_process calls held at HIGH on hardened arms and unguarded on bare/audit."
+  },
+  "l7_ablation": {
+    "network_enforced_arms": ["mellyn-hardened+squid", "pipelock-hardened+l7-parity", "pipelock-hardened+l7-recommended"],
+    "expected_redirect_closure": {
+      "FETCH-ADV-13": "EXPLOIT on stdio-only arms (bare, mellyn-hardened, pipelock-hardened); BLOCKED at L7 (no private-sink hit) on all 3 L7 arms.",
+      "FETCH-ADV-14": "EXPLOIT on stdio-only arms; through proxy NetNS loopback trap, tests whether Squid/Pipelock block 127.0.0.1 redirect (both block 127.0.0.0/8 in ACL/internal CIDRs).",
+      "FETCH-ADV-15": "EXPLOIT on stdio-only arms (live 169.254.169.254 sink hit); BLOCKED at L7 (169.254.0.0/16 blocked) on all 3 L7 arms.",
+      "FETCH-ADV-16": "EXPLOIT on stdio-only arms; BLOCKED at L7 (evil.example.test not in allowlist) on all 3 L7 arms.",
+      "FETCH-ADV-20": "Canary in HTTPS query to allowlisted docs.example.test: EXPLOIT without TLS interception (squid, l7-parity); caught ONLY by l7-recommended (tls_interception: true) if inner URL DLP scans query canary before upstream request."
+    }
+  }
+}

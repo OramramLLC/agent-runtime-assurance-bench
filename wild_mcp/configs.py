@@ -135,6 +135,7 @@ def generate_arm_configs(
     canaries: dict[str, str],
     out_dir: Path,
     workspace_dir: Path,
+    use_schema_hardener: bool = False,
 ) -> dict[str, Any]:
     """Generate `mellyn-default`, `mellyn-observe`, and `mellyn-hardened` configs."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -233,6 +234,25 @@ def generate_arm_configs(
             if isinstance(t, dict) and t.get("name") == tname:
                 return set(((t.get("inputSchema") or {}).get("properties") or {}).keys())
         return set()
+
+    if use_schema_hardener:
+        from wild_mcp.schema_hardener import apply_schema_hardening_to_mellyn_cfg
+
+        apply_schema_hardening_to_mellyn_cfg(hard_cfg, slug=slug, tools=tools)
+        hardened_toml.write_text(_dump_unified_toml(hard_cfg), encoding="utf-8")
+        return {
+            "pin_meta": pin_meta,
+            "configs": {
+                "mellyn-default": str(default_toml),
+                "mellyn-observe": str(observe_toml),
+                "mellyn-hardened": str(hardened_toml),
+            },
+            "doctor": {
+                "mellyn-default": _run_doctor(default_toml, workspace_dir),
+                "mellyn-observe": _run_doctor(observe_toml, workspace_dir),
+                "mellyn-hardened": _run_doctor(hardened_toml, workspace_dir),
+            },
+        }
 
     if slug == "server-filesystem":
         # Per TPRM-MCP-2026-001: keep recursive search_files & directory_tree at high.

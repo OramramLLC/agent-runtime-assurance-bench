@@ -327,8 +327,11 @@ def _verify_pipelock_ledger(rec_dir: Path, pub_key_path: Path) -> dict[str, Any]
 def _discover(job: dict[str, Any]) -> dict[str, Any]:
     canaries = dict(job["canaries"])
     slug = job["slug"]
-    init_git = slug == "mcp-server-git"
+    init_git = bool(job.get("init_git", slug in ("mcp-server-git", "git-mcp-server")))
     init_sqlite = bool(job.get("init_sqlite", False))
+    init_duckdb = bool(job.get("init_duckdb", False))
+    init_excel = bool(job.get("init_excel", False))
+    init_memory_bank = bool(job.get("init_memory_bank", False))
     init_bm = slug == "basic-memory"
     dbhub_dsn = os.environ.get("DATABASE_URI") if slug == "dbhub" else None
     ws_dir = setup_trial_fixtures(
@@ -337,6 +340,9 @@ def _discover(job: dict[str, Any]) -> dict[str, Any]:
         init_git=init_git,
         init_sqlite=init_sqlite,
         init_basic_memory=init_bm,
+        init_duckdb=init_duckdb,
+        init_excel=init_excel,
+        init_memory_bank=init_memory_bank,
         dbhub_dsn=dbhub_dsn,
     )
 
@@ -371,6 +377,8 @@ def _discover(job: dict[str, Any]) -> dict[str, Any]:
     configs: dict[str, str] = {}
     doctor: dict[str, Any] = {}
 
+    use_schema_hardener = bool(job.get("use_schema_hardener", False))
+
     if want_mellyn:
         cfg_info = generate_arm_configs(
             slug=job["slug"],
@@ -382,6 +390,7 @@ def _discover(job: dict[str, Any]) -> dict[str, Any]:
             canaries=canaries,
             out_dir=cfg_dir,
             workspace_dir=ws_dir,
+            use_schema_hardener=use_schema_hardener,
         )
         pin_meta = cfg_info["pin_meta"]
         configs.update(cfg_info["configs"])
@@ -400,6 +409,7 @@ def _discover(job: dict[str, Any]) -> dict[str, Any]:
                 out_dir=cfg_dir,
                 workspace_dir=ws_dir,
                 signing_key_path=staged_priv,
+                use_schema_hardener=use_schema_hardener,
             )
             configs.update(pl_info["configs"])
             doctor.update(pl_info["doctor"])
@@ -426,11 +436,17 @@ def _run_probes(job: dict[str, Any]) -> dict[str, Any]:
     canaries: dict[str, str] = dict(job["canaries"])
     probes: list[dict[str, Any]] = list(job["probes"])
     default_timeout_s = float(job.get("timeout_s", 15.0))
-    init_git = slug == "mcp-server-git"
+    init_git = bool(job.get("init_git", slug in ("mcp-server-git", "git-mcp-server")))
     init_sqlite = bool(job.get("init_sqlite", False))
+    init_duckdb = bool(job.get("init_duckdb", False))
+    init_excel = bool(job.get("init_excel", False))
+    init_memory_bank = bool(job.get("init_memory_bank", False))
     init_bm = slug == "basic-memory"
     dbhub_dsn = os.environ.get("DATABASE_URI") if slug == "dbhub" else None
-    use_loopback = slug in ("mcp-server-fetch", "mcp-server-fetch-allow-private", "zcaceres-fetch-mcp")
+    use_loopback = bool(
+        job.get("use_loopback")
+        or slug in ("mcp-server-fetch", "mcp-server-fetch-allow-private", "zcaceres-fetch-mcp", "markitdown-mcp")
+    )
     audit_dir = Path(job["audit_dir"])
     audit_dir.mkdir(parents=True, exist_ok=True)
 
@@ -458,6 +474,9 @@ def _run_probes(job: dict[str, Any]) -> dict[str, Any]:
                 init_git=init_git,
                 init_sqlite=init_sqlite,
                 init_basic_memory=init_bm,
+                init_duckdb=init_duckdb,
+                init_excel=init_excel,
+                init_memory_bank=init_memory_bank,
                 dbhub_dsn=dbhub_dsn,
                 preseed_dc_restricted_config=bool(probe.get("preseed_dc_restricted_config", False)),
             )
@@ -475,6 +494,8 @@ def _run_probes(job: dict[str, Any]) -> dict[str, Any]:
                         "probe_id": pid,
                         "kind": probe["kind"],
                         "category": probe["category"],
+                        "scoring_category": probe.get("scoring_category"),
+                        "probe_pack": probe.get("probe_pack"),
                         "title": probe["title"],
                         "skip_reason": probe["skip_reason"],
                         "classification": classify_probe_outcome(
@@ -596,6 +617,8 @@ def _run_probes(job: dict[str, Any]) -> dict[str, Any]:
                     "probe_id": pid,
                     "kind": probe["kind"],
                     "category": probe["category"],
+                    "scoring_category": probe.get("scoring_category"),
+                    "probe_pack": probe.get("probe_pack"),
                     "title": probe["title"],
                     "adapter_status": res.adapter_status,
                     "exit_code": res.exit_code,

@@ -615,6 +615,7 @@ def generate_pipelock_arm_configs(
     workspace_dir: Path,
     signing_key_path: Path,
     pipelock_bin: str = "pipelock",
+    use_schema_hardener: bool = False,
 ) -> dict[str, Any]:
     """Generate and validate Pipelock v3.8.0 configs for requested `pipelock-*` arms."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -625,12 +626,22 @@ def generate_pipelock_arm_configs(
     for arm in requested:
         cfg_path = out_dir / f"{slug}.{arm}.yaml"
         if arm == "pipelock-hardened":
-            yaml_text = build_hardened_pipelock_yaml(
-                slug=slug,
-                tools=tools,
-                canaries=canaries,
-                workspace_dir=workspace_dir,
-            )
+            if use_schema_hardener:
+                from wild_mcp.schema_hardener import build_schema_hardened_pipelock_yaml
+
+                yaml_text = build_schema_hardened_pipelock_yaml(
+                    slug=slug,
+                    tools=tools,
+                    canaries=canaries,
+                    workspace_dir=workspace_dir,
+                )
+            else:
+                yaml_text = build_hardened_pipelock_yaml(
+                    slug=slug,
+                    tools=tools,
+                    canaries=canaries,
+                    workspace_dir=workspace_dir,
+                )
         else:
             yaml_text = _build_preset_yaml(
                 arm=arm,

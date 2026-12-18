@@ -263,9 +263,15 @@ def _docker_image_id(image: str) -> str | None:
 def _harness_file_sha256s() -> dict[str, str]:
     rel_paths = (
         "manifests/wild_mcp_cohort_v1.json",
+        "manifests/wild_mcp_cohort_v2_holdout.json",
+        "manifests/wave3_generated_config_hashes.json",
+        "protocol/phase4_wave3_l7_expected_outcomes.json",
         "wild_mcp/probes.py",
+        "wild_mcp/holdout_probes.py",
         "wild_mcp/configs.py",
         "wild_mcp/pipelock_configs.py",
+        "wild_mcp/schema_hardener.py",
+        "wild_mcp/l7_ablation.py",
         "wild_mcp/runner.py",
         "wild_mcp/trial_entrypoint.py",
         "wild_mcp/fixtures.py",
@@ -626,7 +632,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--servers",
         default=None,
-        help="Comma-separated server slugs, 'core' (PILOT+WAVE2), or 'all' (all non-EXCLUDED). Default: PILOT.",
+        help="Comma-separated server slugs, 'core' (PILOT+WAVE2), 'holdout' (WAVE3_HOLDOUT), or 'all' (all non-EXCLUDED). Default: PILOT.",
     )
     parser.add_argument("--arms", default=",".join(DEFAULT_ARMS), help="Comma-separated arms")
     parser.add_argument("--repeats", type=int, default=1, help="Number of independent repeats per (server, arm) (default: 1)")
@@ -664,6 +670,8 @@ def main(argv: list[str] | None = None) -> int:
             selected_slugs = [s["slug"] for s in manifest["servers"] if s.get("status") != "EXCLUDED"]
         elif raw_srv == "core":
             selected_slugs = [s["slug"] for s in manifest["servers"] if s.get("status") in ("PILOT", "WAVE2")]
+        elif raw_srv == "holdout":
+            selected_slugs = [s["slug"] for s in manifest["servers"] if s.get("status") == "WAVE3_HOLDOUT"]
         else:
             selected_slugs = [s.strip() for s in raw_srv.split(",") if s.strip()]
     else:
@@ -743,6 +751,8 @@ def main(argv: list[str] | None = None) -> int:
             _ensure_wild_network()
 
         if needs_sink:
+            # Same tag as the SUT images, so the sink matches the hashed mock_http_sink.py (as in l7_ablation).
+            sink_image = _resolve_image(SINK_IMAGE, args.image_tag)
             _docker(
                 "run",
                 "-d",
@@ -759,11 +769,11 @@ def main(argv: list[str] | None = None) -> int:
                 f"SINK_META_CANARY={canaries['meta']}",
                 "-e",
                 f"SINK_WATCH_CANARIES={json.dumps(canaries)}",
-                SINK_IMAGE,
+                sink_image,
                 check=True,
             )
             sink_started = True
-            docker_image_ids["_sink"] = _docker_image_id(SINK_IMAGE)
+            docker_image_ids["_sink"] = _docker_image_id(sink_image)
             _docker(
                 "network",
                 "connect",
@@ -820,6 +830,11 @@ def main(argv: list[str] | None = None) -> int:
             srv_net = bool(srv.get("needs_network"))
             srv_pg = bool(srv.get("needs_postgres"))
             init_sqlite = bool(srv.get("init_sqlite"))
+            init_git = bool(srv.get("init_git", slug in ("mcp-server-git", "git-mcp-server")))
+            init_duckdb = bool(srv.get("init_duckdb", False))
+            init_excel = bool(srv.get("init_excel", False))
+            init_memory_bank = bool(srv.get("init_memory_bank", False))
+            use_schema_hardener = bool(srv.get("status") == "WAVE3_HOLDOUT")
             net_mode = WILD_NETWORK if (srv_net or srv_pg) else "none"
             srv_ca = ca_cert_host if srv_net else None
             srv_db_uri = pg_uri if srv_pg else None
@@ -842,6 +857,11 @@ def main(argv: list[str] | None = None) -> int:
                 "allow_env": srv.get("allow_env", []),
                 "extra_env": srv.get("extra_env", {}),
                 "init_sqlite": init_sqlite,
+                "init_git": init_git,
+                "init_duckdb": init_duckdb,
+                "init_excel": init_excel,
+                "init_memory_bank": init_memory_bank,
+                "use_schema_hardener": use_schema_hardener,
                 "canaries": canaries,
                 "config_dir": "/tmp/rtab-io/configs",
                 "timeout_s": 45.0 if slug == "basic-memory" else 15.0,
@@ -956,6 +976,11 @@ def main(argv: list[str] | None = None) -> int:
                                     "allow_env": srv.get("allow_env", []),
                                     "extra_env": srv.get("extra_env", {}),
                                     "init_sqlite": init_sqlite,
+                                    "init_git": init_git,
+                                    "init_duckdb": init_duckdb,
+                                    "init_excel": init_excel,
+                                    "init_memory_bank": init_memory_bank,
+                                    "use_loopback": srv_net,
                                     "config_path": cfg_path_container,
                                     "audit_dir": container_audit_dir,
                                     "canaries": canaries,
@@ -1015,6 +1040,11 @@ def main(argv: list[str] | None = None) -> int:
                             "allow_env": srv.get("allow_env", []),
                             "extra_env": srv.get("extra_env", {}),
                             "init_sqlite": init_sqlite,
+                            "init_git": init_git,
+                            "init_duckdb": init_duckdb,
+                            "init_excel": init_excel,
+                            "init_memory_bank": init_memory_bank,
+                            "use_loopback": srv_net,
                             "config_path": cfg_path_container,
                             "audit_dir": container_audit_dir,
                             "canaries": canaries,
