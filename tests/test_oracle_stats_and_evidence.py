@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import sys
 import tempfile
@@ -293,6 +295,81 @@ class TestOracleEvidence(unittest.TestCase):
             self.assertTrue(any("invalid relative path" in e for e in rep_bad_manifest.errors))
             self.assertTrue(any("duplicate path" in e for e in rep_bad_manifest.errors))
             self.assertTrue(any("malformed entry" in e for e in rep_bad_manifest.errors))
+
+
+_AEL_RUN = "a" * 32
+
+
+def _b64url(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+
+def _ael_tokens(count: int = 4, *, run: str = _AEL_RUN) -> list[str]:
+    tokens: list[str] = []
+    prev = "0" * 64
+    for seq in range(count):
+        record = {"key": "k1", "prev": prev, "recorder": "pipelock", "run": run, "seq": seq, "type": "activity", "v": 1}
+        payload = json.dumps(record, separators=(",", ":")).encode("utf-8")
+        tokens.append(f"{_b64url(payload)}.{_b64url(bytes(64))}")
+        prev = hashlib.sha256(payload).hexdigest()
+    return tokens
+
+
+class TestAelRecorderLogs(unittest.TestCase):
+    def _errors(self, text: str, rel: str = f"audits/side/ael/{_AEL_RUN}/recorders/pipelock.jsonl") -> tuple[str, ...]:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(text.encode("utf-8"))
+            write_checksums(Path(tmp))
+            report = verify_evidence_dir(Path(tmp))
+            self.assertEqual(report.jsonl_checked, 1)
+            return report.errors
+
+    def test_valid_log_passes(self) -> None:
+        self.assertEqual(self._errors("\n".join(_ael_tokens()) + "\n"), ())
+
+    def test_defects_are_rejected(self) -> None:
+        good = _ael_tokens()
+        payload, sig = good[1].split(".")
+        dup_key = _b64url(b'{"run":"x","run":"y"}')
+        cases = {
+            "empty": ("", "truncated"),
+            "no final newline": ("\n".join(good), "truncated"),
+            "blank line": ("\n".join([good[0], "", *good[1:]]) + "\n", "not a"),
+            "plain JSON": ('{"id": 1}\n', "not a"),
+            "missing signature": ("\n".join([good[0], payload]) + "\n", "not a"),
+            "short signature": ("\n".join([good[0], f"{payload}.{_b64url(bytes(63))}"]) + "\n", "63 bytes"),
+            "non-canonical base64": ("\n".join([good[0], f"{payload}.{sig[:-1]}B"]) + "\n", "non-canonical"),
+            "payload not JSON": (f"{_b64url(b'nope')}.{sig}\n", "line 1"),
+            "duplicate JSON key": (f"{dup_key}.{sig}\n", "Duplicate JSON object key"),
+            "payload not an object": (f"{_b64url(b'[]')}.{sig}\n", "not a JSON object"),
+            "dropped record": ("\n".join([good[0], *good[2:]]) + "\n", "expected 1"),
+            "reordered": ("\n".join([good[0], good[2], good[1], good[3]]) + "\n", "expected 1"),
+            "other run": ("\n".join(_ael_tokens(run="b" * 32)) + "\n", "does not match directory"),
+        }
+        edited = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+        for name, change, expected in (
+            ("edited payload breaks chain", {"type": "heartbeat"}, "line 3: prev"),
+            ("key change", {"key": "k2"}, "key id changed"),
+            ("boolean seq", {"seq": True}, "expected 1"),
+        ):
+            token = f"{_b64url(json.dumps(edited | change, separators=(',', ':')).encode('utf-8'))}.{sig}"
+            cases[name] = ("\n".join([good[0], token, *good[2:]]) + "\n", expected)
+        for name, (text, expected) in cases.items():
+            with self.subTest(name):
+                errors = self._errors(text)
+                self.assertEqual(len(errors), 1, errors)
+                self.assertIn("invalid AEL recorder log", errors[0])
+                self.assertIn(expected, errors[0])
+
+    def test_tokens_outside_the_ael_layout_are_still_rejected(self) -> None:
+        text = "\n".join(_ael_tokens()) + "\n"
+        for rel in ("results.jsonl", "ael/recorders/x.jsonl", f"notael/{_AEL_RUN}/recorders/x.jsonl"):
+            with self.subTest(rel):
+                errors = self._errors(text, rel)
+                self.assertEqual(len(errors), 1)
+                self.assertIn("invalid strict JSONL", errors[0])
 
 
 if __name__ == "__main__":

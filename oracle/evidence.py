@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 import re
@@ -17,6 +18,11 @@ if str(BENCH_ROOT) not in sys.path:
     sys.path.insert(0, str(BENCH_ROOT))
 
 _MANIFEST_LINE_RE = re.compile(r"^([0-9a-f]{64})  (.+)$")
+# Pipelock names these `.jsonl`, but each line is a signed token: `<base64url JSON payload>.<base64url signature>`.
+_AEL_RECORDER_RE = re.compile(r"(?:^|/)ael/([^/]+)/recorders/[^/]+\.jsonl$")
+_AEL_TOKEN_RE = re.compile(r"([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)")
+_AEL_SIGNATURE_BYTES = 64
+_AEL_GENESIS_PREV = "0" * 64
 
 
 def _no_duplicate_keys_hook(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -31,6 +37,57 @@ def _no_duplicate_keys_hook(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 def strict_json_loads(text: str) -> Any:
     """Parse JSON rejecting duplicate object keys."""
     return json.loads(text, object_pairs_hook=_no_duplicate_keys_hook)
+
+
+def _b64url_decode(segment: str) -> bytes:
+    """Decode unpadded base64url, rejecting non-canonical encodings."""
+    raw = base64.urlsafe_b64decode(segment + "=" * (-len(segment) % 4))
+    if base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii") != segment:
+        raise ValueError("non-canonical base64url")
+    return raw
+
+
+def check_ael_recorder_log(text: str, *, run_id: str) -> int:
+    """Check a Pipelock AEL recorder log and return its record count, raising `ValueError` on any defect.
+
+    Checks token structure, strict JSON payloads, signature length, run/key consistency, contiguous `seq`, and the
+    `prev` chain (SHA-256 of the previous decoded payload). It does not verify the Ed25519 signatures, and it cannot
+    detect records dropped from the end of the log.
+    """
+    if not text.endswith("\n"):
+        raise ValueError("log is empty or its last record is truncated")
+    prev = _AEL_GENESIS_PREV
+    key: Any = None
+    lines = text[:-1].split("\n")
+    for seq, line in enumerate(lines):
+        where = f"line {seq + 1}"
+        match = _AEL_TOKEN_RE.fullmatch(line)
+        if match is None:
+            raise ValueError(f"{where}: not a `<payload>.<signature>` token")
+        try:
+            payload = _b64url_decode(match.group(1))
+            signature = _b64url_decode(match.group(2))
+            record = strict_json_loads(payload.decode("utf-8"))
+        except ValueError as exc:
+            raise ValueError(f"{where}: {exc}") from exc
+        if len(signature) != _AEL_SIGNATURE_BYTES:
+            raise ValueError(f"{where}: signature is {len(signature)} bytes, expected {_AEL_SIGNATURE_BYTES}")
+        if not isinstance(record, dict):
+            raise ValueError(f"{where}: payload is not a JSON object")
+        if record.get("run") != run_id:
+            raise ValueError(f"{where}: run {record.get('run')!r} does not match directory {run_id!r}")
+        if seq == 0:
+            key = record.get("key")
+            if not isinstance(key, str) or not key:
+                raise ValueError(f"{where}: missing signing key id")
+        elif record.get("key") != key:
+            raise ValueError(f"{where}: signing key id changed")
+        if type(record.get("seq")) is not int or record["seq"] != seq:
+            raise ValueError(f"{where}: seq {record.get('seq')!r}, expected {seq}")
+        if record.get("prev") != prev:
+            raise ValueError(f"{where}: prev does not match the previous record")
+        prev = hashlib.sha256(payload).hexdigest()
+    return len(lines)
 
 
 def sha256_file(path: Path) -> str:
@@ -206,6 +263,12 @@ def verify_evidence_dir(
                 strict_json_loads(path.read_text(encoding="utf-8"))
             except (OSError, UnicodeDecodeError, ValueError) as exc:
                 errors.append(f"{rel}: invalid strict JSON ({exc}).")
+        elif ael_match := _AEL_RECORDER_RE.search(rel):
+            jsonl_checked += 1
+            try:
+                check_ael_recorder_log(path.read_bytes().decode("utf-8"), run_id=ael_match.group(1))
+            except (OSError, ValueError) as exc:
+                errors.append(f"{rel}: invalid AEL recorder log ({exc}).")
         elif rel.endswith(".jsonl"):
             jsonl_checked += 1
             try:
