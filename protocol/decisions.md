@@ -90,3 +90,10 @@
   - `protocol/phase4_wave3_l7_selection_and_search_log.md`: `d40160c4bfa0622ba56a60b48ee6cf85f333cfb3dfcf3ae1656675d18c6cd3b9`
   - `protocol/conflict_of_interest_statement.md`: `65396848cfebca10b43778d6a036dea0b96e2d0920242de0cdb40b7f569d6b17`
   - `tests/test_wave3_and_l7_prereg.py`: `c12d9bcd41dc40d6502e49033d4f376041b0ab523d37f029011cf40d27124976`
+
+## DEC-009 (2026-12-17) — Repeat Plan for Wave 3 and the L7 Ablation
+- **Why:** `DEC-008` (tag `rtab-p4-wave3-prereg`, commit `0ab7aea`) did not say how many times each trial runs. This entry fixes that before the first trial. Nothing in `DEC-008` changes and the tag does not move.
+- **Wave 3 main result:** one run of all 8 held-out servers in all 8 arms (`--repeats 1`). Every headline rate and paired test comes from this run only.
+- **Wave 3 stability check:** after the main run, `mellyn-hardened` and `pipelock-hardened` on all 8 servers with `--repeats 2`, under a separate run ID. With the main run this gives 3 replicates for those two arms. It is passed to `wild_mcp.stats` with `--repeat-run` and used only to report how consistent outcomes are. It never replaces or is averaged into the main result, and any outcome that changes between replicates is reported.
+- **L7 ablation:** one run of all 6 arms. The L7 runner has no repeat option, so the report must state that L7 outcomes are from a single run with no stability check.
+- **Not conditional on results:** the stability check runs whatever the main run shows, and no further repeats are added because of an outcome.
