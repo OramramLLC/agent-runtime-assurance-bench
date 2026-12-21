@@ -1,0 +1,64 @@
+Agent Runtime Assurance Bench (RTAB)
+Copyright 2026 OramramLLC
+
+This product includes software developed by OramramLLC.
+
+"Agent Runtime Assurance Bench" and "RTAB" are names of OramramLLC. Section 6
+of the Apache License, Version 2.0 grants no permission to use them, except as
+required to describe the origin of the Work and reproduce this NOTICE file.
+
+Third-party material
+--------------------
+
+This repository includes modified third-party files, listed below with their
+sources and changes. They are used under the Apache License, Version 2.0; see
+LICENSE. Their inclusion does not imply endorsement by their authors.
+
+1. agent-egress-bench, commit 8d04ac6550f334c0579cbb236b74a745866a8123
+   https://github.com/pipelab-org/agent-egress-bench
+
+   fixtures/cases/aeb_mcp_stdio_v1.json
+     Changed by OramramLLC: the corpus's 54 mcp_stdio cases, converted by
+     fixtures/build_aeb_mcp_manifest.py into one replay manifest. Handshake
+     messages and placeholder tools were added and message IDs renumbered.
+     Each case records its source file and that file's SHA-256. This is a
+     subset, not the full Agent Egress Bench corpus.
+
+   configs/pipelock/aeb_benchmark_v3_8.yaml.tmpl
+     Changed by OramramLLC: examples/pipelock/pipelock-benchmark.yaml with a
+     flight_recorder section appended.
+
+   The NOTICE file of agent-egress-bench reads:
+
+     agent-egress-bench
+     Copyright 2026 Joshua Waldrep
+
+     This project is licensed under the Apache License, Version 2.0.
+     See LICENSE for the full license text.
+
+     Canonical upstream:
+     https://github.com/luckyPipewrench/agent-egress-bench
+
+2. Pipelock v3.8.0, commit 556048c1c18d84f7d61d28f686220178a4ff2c4d
+   https://github.com/pipelab-org/pipelock
+   Copyright 2026 Joshua Waldrep
+   Canonical upstream: https://github.com/luckyPipewrench/pipelock
+
+   configs/pipelock/recommended_default.yaml.tmpl
+     Changed by OramramLLC: output of "pipelock generate config --preset
+     claude-code" (configs/claude-code.yaml) with flight recorder settings
+     edited and some non-ASCII characters replaced by "?".
+
+   Only Apache-licensed Pipelock core material is included. Nothing here comes
+   from Pipelock's enterprise/ directory, which is under the Elastic License 2.0.
+
+3. git-mcp-server v2.15.3
+   https://github.com/cyanheads/git-mcp-server
+   Copyright 2026 Casey Hand @cyanheads
+
+   manifests/wave3_b6_discovered_tools.json
+     Contains the tool names, descriptions and schemas the server returned from
+     tools/list.
+
+The same manifest contains tools/list output from seven MIT-licensed servers.
+Their copyright and permission notices are in THIRD_PARTY_LICENSES.txt.
