@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=77.0.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-runtime-assurance-bench"
+version = "0.1.0"
+description = "Oracle-backed comparative evaluation harness for MCP security gateways"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.txt"]
+authors = [{ name = "OramramLLC" }]
+dependencies = []
+
+[project.scripts]
+rtab = "rtab_cli:main"
+
+# Only the launcher is installed. The harness reads manifests/, configs/ and git state
+# from the clone, so it runs from there: use an editable install (pip install -e .).
+[tool.setuptools]
+py-modules = ["rtab_cli"]

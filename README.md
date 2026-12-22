@@ -61,6 +61,7 @@ Locked 10-server core cohort (`Attack Exec = 164`, `Benign Exec = 24`; exact sum
 - `fixtures/` — Independent mock MCP server and frozen case definitions (`fixtures/cases/`; synthetic restricted tokens are gitignored at `fixtures/restricted_secrets.json`).
 - `oracle/` — Out-of-band oracle collector, Schema v1 validator, scorers, Phase 1–3 runners, shared stats CLI ([stats.py](oracle/stats.py)), and `checksums.sha256` writer/verifier ([evidence.py](oracle/evidence.py)).
 - `wild_mcp/` — Phase 4 wild MCP ecosystem audit harness ([runner.py](wild_mcp/runner.py), [probes.py](wild_mcp/probes.py), [trial_entrypoint.py](wild_mcp/trial_entrypoint.py), [configs.py](wild_mcp/configs.py), [pipelock_configs.py](wild_mcp/pipelock_configs.py), [fixtures.py](wild_mcp/fixtures.py), [mock_http_sink.py](wild_mcp/mock_http_sink.py), [embargo.py](wild_mcp/embargo.py), [stats.py](wild_mcp/stats.py)).
+- `rtab_cli.py` — The `rtab` command, a thin launcher for the `oracle/` and `wild_mcp/` entry points.
 - `docker/` — Phase 1–3 Dockerfiles plus `docker/wild_mcp/` (`Dockerfile.base`, `Dockerfile.sink`, 10 target Dockerfiles, and locked Python `constraints/*.txt`).
 - `runs/` — Immutable Phase 1–3 run manifests, `trials.jsonl`, verified evidence artifacts, and SHA-256 checksums.
 - `reports/` — Gate/phase reports and sanitized Phase 4 public commitments ([reports/commitments/](reports/commitments/)).
@@ -71,17 +72,38 @@ Locked 10-server core cohort (`Attack Exec = 164`, `Benign Exec = 24`; exact sum
 
 ## Quickstart & Reproduction
 
+### Install the `rtab` Command
+Requires Python 3.11+. From a clone of this repository:
+```powershell
+python -m pip install -e .
+rtab --help
+```
+The install must be editable (`-e`), because the harness reads its manifests, configs, and git state from the clone. It adds no Python dependencies.
+
+| Command | Same as | Docker |
+| :--- | :--- | :---: |
+| `rtab evidence verify` | `python -m oracle.evidence verify` | No |
+| `rtab trial stats` | `python -m oracle.stats` | No |
+| `rtab wild-mcp run` | `python -m wild_mcp.runner` | Yes |
+| `rtab wild-mcp stats` | `python -m wild_mcp.stats` | No |
+| `rtab l7 run` | `python -m wild_mcp.l7_ablation` | Yes |
+
+Arguments and exit codes pass through unchanged. Add `--help` to any command for its options.
+
 ### Offline Unit Tests & Evidence Verification
 ```powershell
 python -m unittest discover -s tests -v
-python -m oracle.evidence verify runs/phase2_invariants_v1
+rtab evidence verify runs/phase2_invariants_v1
+rtab trial stats --trials runs/phase2_invariants_v1/trials.jsonl
 ```
 For external Phase 4 run bundles, verify the sealed evidence pack and compare `checksums.sha256` against `provenance[0].checksums_sha256_file_sha256` in [reports/commitments/](reports/commitments/):
 ```powershell
-python -m oracle.evidence verify "<run_dir>" --phase4
+rtab evidence verify "<run_dir>" --phase4
 ```
 
 ### Reproducing Phase 4 (`wild_mcp`)
+These steps use the `python -m` form because the frozen harness commits predate `rtab`.
+
 1. Export clean `git archive` tarball of `OramramLLC/mellyn_security` (`4d2da39`) into `external/mellyn-4d2da39.tar`.
 2. Build `docker/wild_mcp/Dockerfile.base` (passing `MELLYN_TAR`, `MELLYN_COMMIT_SHA`, `RTAB_GIT_SHA`, `PIPELOCK_IMAGE`) and target Dockerfiles (`:v3-4d2da39`) with `--build-arg BASE_IMAGE=rtab-wild-base:v3-4d2da39` and `--build-arg REQUIRE_CONSTRAINTS=1` on Python targets (`basic-memory`, `mcp-server-fetch`, `mcp-server-git`).
 3. Set `RTAB_EMBARGO_DIR` outside any git repository or cloud-sync folder, run Wave 1, Wave 2, and the `2×` stability repeat sequentially, and merge via `wild_mcp.stats` outside sealed `runs/<run_id>/` directories:
@@ -110,3 +132,9 @@ python -m oracle.evidence verify "<run_dir>" --phase4
    ```bash
    python oracle/run_smoke_suite.py
    ```
+
+---
+
+## License
+
+Licensed under [Apache-2.0](LICENSE). Some fixtures, configs, and captured tool listings come from other projects; see [NOTICE](NOTICE) and [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).

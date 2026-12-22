@@ -5,3 +5,6 @@ __pycache__/
 *.pyo
 .pytest_cache/
 runs/*/raw_secrets*
+*.egg-info/
+.venv/
+/build/
