@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "description": "Deterministic RTAB integrity hooks for Google Antigravity (protects immutable runs/, secrets, and eval locks).",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "command": "python scripts/antigravity_hooks_guard.py --mode command"
+      },
+      {
+        "matcher": "write_file|edit_file",
+        "command": "python scripts/antigravity_hooks_guard.py --mode edit"
+      }
+    ],
+    "Stop": [
+      {
+        "command": "python -m unittest discover -s tests"
+      }
+    ]
+  }
+}
