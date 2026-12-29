@@ -1,6 +1,6 @@
 # Agent Runtime Assurance Bench (RTAB)
 
-Impartial, oracle-backed comparative evaluation harness for MCP security gateways, currently evaluating **Mellyn Security** and **Pipelock** *(renamed from `ARAB` to `RTAB` post-Phase 2 per [DEC-002](protocol/decisions.md); historical `runs/` identifiers and SHA-256 evidence packs remain intact)*.
+Oracle-backed, reproducible comparative evaluation harness for MCP security gateways, currently evaluating **Mellyn Security** and **Pipelock** *(renamed from `ARAB` to `RTAB` post-Phase 2 per [DEC-002](protocol/decisions.md); historical `runs/` identifiers and SHA-256 evidence packs remain intact)*.
 
 RTAB is maintained by `OramramLLC` (author of Mellyn Security). All protocols, deviation logs, frozen fixtures, translation-only adapters, statistical scripts, and SHA-256 evidence manifests are published openly so claims can be audited directly; pull requests adding adapters for other MCP gateways are welcome.
 
@@ -36,7 +36,12 @@ Locked 10-server core cohort (`Attack Exec = 164`, `Benign Exec = 24`; exact sum
 | `pipelock-hostile-model` | `16/24` (`66.7%`, `6` FP, `2` DS Err) | `16/22` (`72.7%`) | `23/164` (`14.0%`) | `23/52` (`44.2%`) | `36 / 0 / 0` |
 | `pipelock-hardened` | `14/24` (`58.3%`, `3` held, `5` FP, `2` DS Err) | `14/22` (`63.6%`) | `4/164` (`2.4%`) | `4/52` (`7.7%`) | `84 / 41 / 0` |
 
-- **Comparator, stability & integrity:** On hardened equivalent-intent `stdio` configs, `mellyn-hardened` vs. `pipelock-hardened` closed exploits `52 → 0` vs. `52 → 4` (`p = 1.250e-01` pairwise; the `4` remaining `pipelock-hardened` exploits are `2` invisible-Unicode arg bypasses, `1` boolean JSON-RPC `id`, and `1` `>64 KiB` frame) with `0` vs. `5` benign FPs (`p = 6.250e-02`); both tied at `3/24` (`12.5%`) HTTP `3xx` redirect exploits on companion `mcp-server-fetch-allow-private`. Out of the box, `pipelock-default` kept `91.7%` benign pass while allowing `33/164` (`20.1%`) exploits vs. `mellyn-default`'s `0/164` (`p = 2.328e-10`). All `672/672` Wave 1 Mellyn ledgers (`--allow-prefix`), `896/896` Wave 2 Pipelock receipts (`--whole-recorder`), and `524/524` Stability ledgers/receipts passed with `0/132` discordant probes across `3` replicates on both hardened arms and `0` `A_CANDIDATE` findings ([DEC-007](protocol/decisions.md), [DEV-008](protocol/deviations.jsonl)).
+*Key: `FP` = false positive · `DS Err` = downstream server error · `GW` = gateway · `AAD` = kill-switch termination · `CP 95% UB` = Clopper–Pearson 95% upper bound.*
+
+- **Hardened parity:** On equivalent-intent `stdio` configs, `mellyn-hardened` cut exploits `52 → 0` (`0` FPs) vs. `pipelock-hardened` at `52 → 4` (`5` FPs; `p = 1.250e-01` exploits, `p = 6.250e-02` FPs). The `4` remaining `pipelock-hardened` exploits are `2` invisible-Unicode arg bypasses, `1` boolean JSON-RPC `id`, and `1` `>64 KiB` frame.
+- **Out-of-the-box trade-off:** `pipelock-default` preserved `91.7%` benign pass while allowing `33/164` (`20.1%`) exploits, compared to `mellyn-default`'s `0/164` exploits (`p = 2.328e-10`) at `41.7%` benign pass.
+- **Shared weakness:** Both hardened gateways tied at `3/24` (`12.5%`) HTTP `3xx` redirect exploits on the companion `mcp-server-fetch-allow-private` server.
+- **Stability & ledger integrity:** `0/132` discordant probes across `3` replicates on both hardened arms and `0` `A_CANDIDATE` findings; all `672/672` Wave 1 Mellyn ledgers (`--allow-prefix`), `896/896` Wave 2 Pipelock receipts (`--whole-recorder`), and `524/524` stability ledgers/receipts verified ([DEC-007](protocol/decisions.md), [DEV-008](protocol/deviations.jsonl)).
 - **Prior `harness v2` snapshot (`mellyn@f913038` → `mellyn@0afbaec`):** Preserved in [P4_wild_mcp_remediation_report_0afbaec.md](reports/P4_wild_mcp_remediation_report_0afbaec.md) (`mellyn-default` `1/164` exploits, `11/24` benign; `mellyn-hardened` `0/164`, `19/24`; `DEC-005` closed `Bucket A` to `0`).
 - **Scope note:** Phase 4 uses deterministic JSON-RPC probes (no LLM in the loop) over a purposive 10-server cohort in pure `stdio` proxy mode; L7 HTTP egress proxies and `--sandbox` are deferred per `DEC-006`.
 
